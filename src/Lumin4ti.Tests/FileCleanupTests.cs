@@ -358,6 +358,50 @@ public sealed class FileCleanupTests
     }
 
     [TestMethod]
+    public void メモリマップ中のファイルは使用中として数え予約対象にする()
+    {
+        var mapped = CreateFile(@"mapped\view.bin", new string('x', 4096));
+        var parent = Path.GetDirectoryName(mapped)!;
+        using var stream = new FileStream(mapped, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        using var map = System.IO.MemoryMappedFiles.MemoryMappedFile.CreateFromFile(
+            stream, null, 0, System.IO.MemoryMappedFiles.MemoryMappedFileAccess.ReadWrite,
+            System.IO.HandleInheritability.None, leaveOpen: true);
+        using var view = map.CreateViewAccessor();
+
+        var outcome = FileCleanupEngine.Run([CleanupTarget.Contents(parent)], true, null, CancellationToken.None);
+
+        Assert.AreEqual(1, outcome.Blocked);
+        Assert.AreEqual(1, outcome.LockBlocked);
+        Assert.HasCount(1, outcome.BlockedTargets);
+        StringAssert.Contains(outcome.BlockedExamples[0], "NTSTATUS=0xC0000121");
+        Assert.IsTrue(File.Exists(mapped));
+    }
+
+    [TestMethod]
+    public void 読み取り専用ファイルは属性を外して削除し使用中に数えない()
+    {
+        var file = CreateFile(@"readonly\a.bin");
+        File.SetAttributes(file, FileAttributes.ReadOnly);
+
+        var outcome = FileCleanupEngine.Run([CleanupTarget.Contents(Path.GetDirectoryName(file)!)], true, null, CancellationToken.None);
+
+        Assert.AreEqual(0, outcome.Blocked);
+        Assert.AreEqual(0, outcome.LockBlocked);
+        Assert.AreEqual(1, outcome.DeletedFiles);
+        Assert.IsFalse(File.Exists(file));
+    }
+
+    [TestMethod]
+    public void 基点フォルダー指定は再起動時の予約を使う実行では拒否する()
+    {
+        var file = CreateFile(@"base-schedule\a.pf");
+        var outcome = FileCleanupEngine.Run([CleanupTarget.Folder(Path.GetDirectoryName(file)!)], true, null, CancellationToken.None);
+
+        Assert.AreEqual(1, outcome.RejectedTargets.Count);
+        Assert.IsTrue(File.Exists(file));
+    }
+
+    [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
     public void bounded設定読取は保持したreadDatahandleだけを使い更新と差替えを共有拒否する(bool utf16)
@@ -884,6 +928,88 @@ public sealed class FileCleanupTests
 
         Assert.AreEqual(1, outcome.RejectedTargets.Count);
         Assert.IsTrue(outcome.DidNothing);
+    }
+
+    // ═══ 基点フォルダー自体を消す指定 ═══
+
+    [TestMethod]
+    public void 基点フォルダー指定は中身と基点を同じhandleで消す()
+    {
+        var file = CreateFile(@"base-all\a.pf");
+        CreateFile(@"base-all\sub\b.pf");
+        var target = Path.GetDirectoryName(file)!;
+
+        var outcome = FileCleanupEngine.Run([CleanupTarget.Folder(target)], false, null, CancellationToken.None);
+
+        Assert.AreEqual(2, outcome.DeletedFiles);
+        Assert.AreEqual(2, outcome.DeletedDirectories, "サブフォルダーと基点");
+        Assert.AreEqual(0, outcome.Blocked);
+        Assert.IsFalse(Directory.Exists(target), "作り直しはしない");
+    }
+
+    [TestMethod]
+    public void 基点フォルダー指定で子を掴まれていると基点を残し二重に数えない()
+    {
+        var locked = CreateFile(@"base-locked\locked.pf");
+        CreateFile(@"base-locked\free.pf");
+        var target = Path.GetDirectoryName(locked)!;
+        using var held = new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None);
+
+        var outcome = FileCleanupEngine.Run([CleanupTarget.Folder(target)], false, null, CancellationToken.None);
+
+        Assert.AreEqual(1, outcome.Blocked);
+        Assert.AreEqual(1, outcome.DeletedFiles);
+        Assert.AreEqual(0, outcome.DeletedDirectories);
+        Assert.IsTrue(Directory.Exists(target));
+        Assert.IsTrue(File.Exists(locked));
+    }
+
+    [TestMethod]
+    public void 基点フォルダー指定の基点がjunctionならリンク先に触れず拒否する()
+    {
+        var outside = CreateFile(@"base-link-outside\canary.txt", "keep");
+        var link = Path.Combine(_root, "base-link");
+        CreateJunction(link, Path.GetDirectoryName(outside)!);
+
+        var outcome = FileCleanupEngine.Run([CleanupTarget.Folder(link)], false, null, CancellationToken.None);
+
+        Assert.AreEqual(1, outcome.RejectedTargets.Count);
+        Assert.AreEqual(0, outcome.DeletedDirectories);
+        Assert.AreEqual("keep", File.ReadAllText(outside));
+        Assert.IsTrue((File.GetAttributes(link) & FileAttributes.ReparsePoint) != 0, "リンク自身も保持する");
+    }
+
+    [TestMethod]
+    public void 基点フォルダー指定でhandle取得後にjunction化されてもリンク先に触れない()
+    {
+        var target = Path.Combine(_root, "base-inplace");
+        Directory.CreateDirectory(target);
+        var outside = CreateFile(@"base-inplace-outside\canary.txt", "keep");
+        var progress = new SynchronousProgress(_ => CreateJunctionInPlace(target, Path.GetDirectoryName(outside)!));
+
+        var outcome = FileCleanupEngine.Run([CleanupTarget.Folder(target)], false, progress, CancellationToken.None);
+
+        Assert.AreEqual(0, outcome.DeletedDirectories);
+        Assert.IsTrue(outcome.Blocked > 0 || outcome.RejectedTargets.Count > 0);
+        Assert.AreEqual("keep", File.ReadAllText(outside));
+        Assert.IsTrue((File.GetAttributes(target) & FileAttributes.ReparsePoint) != 0, "リンク自身も保持する");
+    }
+
+    [TestMethod]
+    public void 基点フォルダー指定と併用できない指定は拒否する()
+    {
+        var folder = CleanupTarget.Folder(_root);
+        Assert.IsTrue(FileCleanupEngine.IsValidFilter(folder, out _));
+        CleanupTarget[] invalid =
+        [
+            folder with { Pattern = "*.pf" },
+            folder with { OlderThanDays = 1 },
+            folder with { KeepCredentials = true },
+            folder with { IsActualPath = true },
+            CleanupTarget.Files(_root, "*.pf") with { RemoveBaseDirectory = true },
+        ];
+        foreach (var target in invalid)
+            Assert.IsFalse(FileCleanupEngine.IsValidFilter(target, out _), target.ToString());
     }
 
     // ═══ グループ定義の妥当性 ═══

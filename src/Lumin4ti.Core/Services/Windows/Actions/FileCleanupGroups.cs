@@ -69,7 +69,7 @@ public static class FileCleanupGroups
 
     internal static readonly CleanupTarget[] OsIndexTargets =
     [
-        CleanupTarget.Contents(@"%SystemRoot%\Prefetch"),
+        CleanupTarget.Folder(@"%SystemRoot%\Prefetch"),
         CleanupTarget.Contents(@"%ProgramData%\Microsoft\Search\Data\Applications\Windows"),
     ];
 

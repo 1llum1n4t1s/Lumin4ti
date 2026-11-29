@@ -10,6 +10,13 @@ internal readonly record struct CleanupEntryInfo(string Name, FileAttributes Att
 /// <summary>ボリューム内で実体を一意に指す ID。</summary>
 internal readonly record struct NativeFileIdentity(ulong VolumeSerialNumber, ulong FileIdLow, ulong FileIdHigh);
 
+/// <summary>他プロセスがメモリマップ中のため削除できない (STATUS_CANNOT_DELETE)。NativeErrorCode は ACL 拒否と同じ 5 のまま、NTSTATUS を持つ。</summary>
+internal sealed class MappedFileInUseException(int ntStatus)
+    : System.ComponentModel.Win32Exception(5, "他のプロセスがメモリに割り当てているため削除できません")
+{
+    internal int NtStatus { get; } = ntStatus;
+}
+
 /// <summary>名前の再解決によるリンク追従を避け、開いた実体だけを列挙・変更する。</summary>
 internal sealed class NativeCleanupEntry : IDisposable
 {
@@ -19,6 +26,8 @@ internal sealed class NativeCleanupEntry : IDisposable
     private const uint FileSynchronousIoNonAlert = 0x20;
     private const int FileFullDirectoryInfo = 14;
     private const int FileFullDirectoryRestartInfo = 15;
+    private const int FileDispositionInformation = 13;
+    internal const uint StatusCannotDelete = 0xC0000121;
     private readonly List<SafeFileHandle> _ancestors = [];
     internal SafeFileHandle Handle { get; }
     internal string Path { get; }
@@ -280,11 +289,15 @@ internal sealed class NativeCleanupEntry : IDisposable
         if (!SetBasicInformation(Handle, 0, ref info, (uint)Marshal.SizeOf<BasicInfo>())) ThrowLastError();
     }
 
-    internal void Delete()
+    internal void Delete(bool directory = false)
     {
         EnsureNotReparse();
-        var disposition = 1;
-        if (!SetDispositionInformation(Handle, 4, ref disposition, 4)) ThrowLastError();
+        byte disposition = 1;
+        var status = NtSetInformationFile(Handle, out _, ref disposition, 1, FileDispositionInformation);
+        if (status >= 0) return;
+        // 他プロセスがメモリマップ中のファイルは、Win32 では ACL 拒否と同じ 5 になるため NTSTATUS で区別する。
+        if (!directory && (uint)status == StatusCannotDelete) throw new MappedFileInUseException(status);
+        throw new Win32Exception((int)RtlNtStatusToDosError(status));
     }
 
     internal string ReadText(int limit)
@@ -342,7 +355,7 @@ internal sealed class NativeCleanupEntry : IDisposable
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetStandardInformation(SafeFileHandle handle, int kind, out StandardInfo info, uint size);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetDirectoryInformation(SafeFileHandle handle, int kind, nint buffer, int size);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetBasicInformation(SafeFileHandle handle, int kind, ref BasicInfo info, uint size);
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)] [return: MarshalAs(UnmanagedType.Bool)] private static extern bool SetDispositionInformation(SafeFileHandle handle, int kind, ref int info, uint size);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("ntdll.dll")] private static extern int NtSetInformationFile(SafeFileHandle handle, out IoStatusBlock status, ref byte info, uint length, int kind);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern uint QueryDosDevice(string deviceName, System.Text.StringBuilder targetPath, int capacity);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern uint GetFinalPathNameByHandle(SafeFileHandle handle, System.Text.StringBuilder path, uint capacity, uint flags);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)] [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)] private static extern SafeFileHandle OpenScheduleIdentity(string path, uint access, uint share, nint security, uint creation, uint flags, nint template);

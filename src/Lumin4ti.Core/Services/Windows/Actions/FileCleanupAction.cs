@@ -293,7 +293,7 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
 
         LoggerBootstrap.Log.Info(
             $"{Id}: files={outcome.DeletedFiles} dirs={outcome.DeletedDirectories} " +
-            $"bytes={outcome.FreedBytes} blocked={outcome.Blocked} missing={outcome.MissingTargets} " +
+            $"bytes={outcome.FreedBytes} blocked={outcome.Blocked} locked={outcome.LockBlocked} missing={outcome.MissingTargets} " +
             $"scheduled={outcome.ScheduledForReboot} rejected={outcome.RejectedTargets.Count}");
         foreach (var example in outcome.BlockedExamples)
         {

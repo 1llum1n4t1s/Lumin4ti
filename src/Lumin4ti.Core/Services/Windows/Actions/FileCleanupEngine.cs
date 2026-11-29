@@ -57,6 +57,18 @@ public sealed record CleanupTarget(
     /// <summary>認証情報の拒否表に当たる名前の子孫を残すか (走査と削除が <see cref="FileCleanupEngine.KeepsAsCredential"/> で共有する)。</summary>
     public bool KeepCredentials { get; init; }
 
+    /// <summary>
+    /// 中身を消した後に基点フォルダー自体も、開いた同じハンドルで消すか。Core 内の固定グループ (<see cref="Folder"/>) だけが立て、
+    /// 規則データ・カスタムフォルダーからは入れない。作り直しや ACL の設定はしない (Windows が作り直す)。
+    /// </summary>
+    internal bool RemoveBaseDirectory { get; init; }
+
+    /// <summary>
+    /// 固定グループの、基点フォルダー自体を消す指定 (Windows が同じ ACL で作り直すフォルダー専用)。
+    /// 種類は <see cref="CleanupTargetKind.Contents"/> のままで、保護フォルダーの拒否・リンク拒否も変わらない。
+    /// </summary>
+    internal static CleanupTarget Folder(string rawPath) => new(rawPath, CleanupTargetKind.Contents) { RemoveBaseDirectory = true };
+
     /// <summary>ファイル単位で絞り込むか。絞り込み時はフォルダーを丸ごとではなく空になったものだけ消す。</summary>
     internal bool Filtered => Kind == CleanupTargetKind.Files || Pattern is not null || OlderThanDays is not null;
 
@@ -124,8 +136,10 @@ public sealed class CleanupOutcome
     {
         var error = exception is System.ComponentModel.Win32Exception native
             ? 0x80070000u | (uint)native.NativeErrorCode : unchecked((uint)exception.HResult);
-        var locked = error is 0x80070020 or 0x80070021;
-        RecordBlockedCore(path, $"{exception.Message} (HRESULT=0x{error:X8})", locked);
+        var mapped = exception as MappedFileInUseException;
+        var locked = mapped is not null || error is 0x80070020 or 0x80070021;
+        var status = mapped is null ? "" : $" NTSTATUS=0x{(uint)mapped.NtStatus:X8}";
+        RecordBlockedCore(path, $"{exception.Message} (HRESULT=0x{error:X8}{status})", locked);
     }
 
     internal void RecordBlocked(string path, string reason)
@@ -226,6 +240,18 @@ public static class FileCleanupEngine
                 continue;
             }
 
+            if (target.RemoveBaseDirectory)
+            {
+                // 基点ごと消す対象は起動時の再試行 (BlockedTargets) へ予約しない。予約を使うグループへの混入は拒否する。
+                if (scheduleBlockedForReboot)
+                {
+                    outcome.RejectedTargets.Add($"{target.RawPath} (基点フォルダーを消す指定は再起動時の予約と併用できません)");
+                    continue;
+                }
+                RemoveBaseFolder(fullPath, new RunContext(target, outcome, scheduleBlockedForReboot, options, ct), progress);
+                continue;
+            }
+
             // 対象だけでなく全祖先を no-follow で開き、走査が終わるまで名前の差し替えを防ぐ。
             // ブラウザプロファイル等の祖先がジャンクションでもリンク先へ入らない。
             if (!TryAcquireTraversalGuard(fullPath, out var pathGuard))
@@ -271,6 +297,8 @@ public static class FileCleanupEngine
         try
         {
             using var directory = NativeCleanupEntry.Open(fullPath, true);
+            // 基点ごと消す対象は、空でもリンクでなく開ければ消すものがある。
+            if (target.RemoveBaseDirectory) return true;
             return directory.Enumerate().Any(entry =>
                 (entry.Attributes & FileAttributes.ReparsePoint) == 0 &&
                 (target.Kind == CleanupTargetKind.Contents ||
@@ -278,6 +306,46 @@ public static class FileCleanupEngine
         }
         catch (Exception ex) when (IsNativeFailure(ex)) { return false; }
     }
+    /// <summary>
+    /// 基点フォルダー自体を消す対象 (<see cref="CleanupTarget.RemoveBaseDirectory"/>) を処理する。
+    /// 祖先を固定し、リンクを辿らず DELETE 付きで開いた同じハンドルで、中身を消してから基点も消す。
+    /// 起動時の再試行へは予約しない (<c>BlockedTargets</c> に入れない。予約を使う実行は <see cref="Run"/> が拒否する)。
+    /// </summary>
+    private static void RemoveBaseFolder(string fullPath, RunContext ctx, IProgress<string>? progress)
+    {
+        var outcome = ctx.Outcome;
+        NativeCleanupEntry entry;
+        try { entry = NativeCleanupEntry.Open(fullPath, true, delete: true); }
+        catch (Exception ex) when (IsNativeFailure(ex))
+        {
+            outcome.RejectedTargets.Add($"{fullPath} (リンク非追従で開けませんでした)");
+            return;
+        }
+
+        using (entry)
+        {
+            var mark = OutcomeMark.Of(outcome);
+            progress?.Report($"  - クリーンアップ: {fullPath}");
+            try { RemoveOpened(entry, true, ctx, 0); }
+            catch (Exception ex) when (IsNativeFailure(ex))
+            {
+                if (!mark.CoversDirectoryFailure(outcome, ex)) outcome.RecordBlocked(fullPath, ex);
+            }
+        }
+    }
+
+    /// <summary>処理前の失敗・保持の件数。残るフォルダーの削除失敗 (145) が子の失敗の重複かを判定する。</summary>
+    private readonly record struct OutcomeMark(long Blocked, int Rejected, long Retained, long Handled)
+    {
+        internal static OutcomeMark Of(CleanupOutcome outcome) =>
+            new(outcome.Blocked, outcome.RejectedTargets.Count, outcome.Retained, outcome.HandledElsewhere);
+
+        internal bool CoversDirectoryFailure(CleanupOutcome outcome, Exception ex) =>
+            ex is System.ComponentModel.Win32Exception { NativeErrorCode: 145 } &&
+            (outcome.Blocked > Blocked || outcome.RejectedTargets.Count > Rejected || outcome.Retained > Retained ||
+             outcome.HandledElsewhere > Handled);
+    }
+
     /// <summary>
     /// 列挙元と全祖先を no-follow で確認し、名前差し替えを防ぐハンドルを返す。
     /// 呼び出し側は列挙が終わるまで保持し、リンク先を列挙しない。
@@ -498,6 +566,7 @@ public static class FileCleanupEngine
         reason = string.Empty;
         if ((target.Kind == CleanupTargetKind.Files || target.Pattern is not null) && string.IsNullOrWhiteSpace(target.Pattern)) reason = "ファイル名パターンが空です";
         else if (target.OlderThanDays is < 0) reason = "日数が負です";
+        else if (target.RemoveBaseDirectory && (target.Filtered || target.KeepCredentials || target.IsActualPath)) reason = "基点フォルダーを消す指定は絞り込み・認証情報の保持・実パスと併用できません";
         return reason.Length == 0;
     }
 
@@ -641,10 +710,7 @@ public static class FileCleanupEngine
     private static void DeleteEntry(NativeCleanupEntry parent, string path, bool directory, RunContext ctx, int depth)
     {
         var outcome = ctx.Outcome;
-        var blockedBefore = outcome.Blocked;
-        var rejectedBefore = outcome.RejectedTargets.Count;
-        var retainedBefore = outcome.Retained;
-        var handledBefore = outcome.HandledElsewhere;
+        var mark = OutcomeMark.Of(outcome);
         try
         {
             // 祖先は外側の directory handle 群で固定済み。別の祖先 handle を開かず、
@@ -663,9 +729,7 @@ public static class FileCleanupEngine
         }
         catch (Exception ex) when (IsNativeFailure(ex))
         {
-            if (directory && ex is System.ComponentModel.Win32Exception { NativeErrorCode: 145 } &&
-                (outcome.Blocked > blockedBefore || outcome.RejectedTargets.Count > rejectedBefore || outcome.Retained > retainedBefore ||
-                 outcome.HandledElsewhere > handledBefore)) return;
+            if (directory && mark.CoversDirectoryFailure(outcome, ex)) return;
             // 遅延したパス削除は行わない。呼出し側が既知ターゲットの意図だけを予約する。
             outcome.RecordBlocked(path, ex);
         }
@@ -706,7 +770,7 @@ public static class FileCleanupEngine
             }
             var length = directory ? 0 : entry.Length;
             if (!directory && ctx.Wipe) TryWipe(entry, original, length, ctx);
-            entry.Delete();
+            entry.Delete(directory);
             if (directory) outcome.DeletedDirectories++;
             else { outcome.DeletedFiles++; outcome.FreedBytes += length; }
         }
