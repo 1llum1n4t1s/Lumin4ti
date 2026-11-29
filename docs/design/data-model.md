@@ -22,8 +22,7 @@ ON/OFF設定・VBS/HVCI・UWP一括設定・操作途中の補償は [toggle-and
 
 Pathとクイックアクセスの並べ替えはデータ書き換えとして保護バックアップを維持する。ProtectedBackupStorageのACL・所有者・再解析ポイント検証は、タスク登録用XML・移行保留情報にも適用し、危険な保存領域を検出した場合はfail closedにする。
 
-クイックアクセスの並べ替えは、Shell名前空間を開けないピン留めのうち、存在しないと確実に言えるものだけを外し、それ以外（UNC、`::{GUID}`、`shell:`、ライブラリ、準備未完了のドライブ、ネットワークドライブ、CDなど）は外さずに残す。外すと付け直せず利用者のピン留めを失うため。位置は保証しない（再ピン留めした項目の位置はShellが決める）ので、実状態の検証は「集合が一致する（大文字小文字無視）」ことと「開ける項目だけの並びが昇順」であることを確かめ、残した項目が先頭に来る前提は置かない。復元後の最終検証だけは元の並びと完全一致を求める。残した項目があれば成功ではなく部分成功として対象パスを表示する。
-存在しないと判定するのは次のどちらかだけである。(a) `X:\` 形式で、ドライブ種類がFixed・Ramかつ準備完了（Removableは残す）、`[IO.File]::GetAttributes` がFileNotFound・DirectoryNotFoundを投げ、上位の既存フォルダーに再解析ポイントが無いもの（アクセス拒否などその他の例外は残す）。(b) ドライブ文字自体が無く（`NoRootDirectory`）、`HKLM\SYSTEM\MountedDevices`・`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices`・`HKCU:\Network\<文字>` のどれにも割り当てが無いもの。ただしドライブ文字を割り当てる既知アプリ（Google ドライブ（`Drive File Stream\<版>\GoogleDriveFS.exe` が実在するときだけ。版フォルダーの無い残骸は未導入扱い）、VeraCrypt、rclone、Cryptomator、pCloud Drive、Box Drive、ImDisk、WinFsp、Dokan）が実行ファイルや既知のインストール先の存在で導入済みと分かれば(b)は使わず残す（判定はファイルの存在確認だけ。一覧外のソフトが割り当てる文字は外れ得る）。外す件数は1回50件までで、超えた分は残して警告する。HKLMの2か所は昇格側が読み、`[A-Z]` の文字だけをスクリプトへ埋め込む（読めないときは全文字を割り当て済みとして(b)を無効にする）。判定は検証済みバックアップとjournalより前に行い、外す処理はjournal保存後に同じトランザクションで項目ごとに行って、一覧から消えたことを確認する。途中で失敗したら外した項目も含めて検証済みバックアップから全件復元する。結果schema 4の `RemovedMissingPaths` に外したパスを入れる。
+クイックアクセスの並べ替えは、存在しないと確実に言えるピン留めだけを外し、残した項目があれば部分成功とする。判定条件・検証・復元は [quick-access-reorder.md](../readme/quick-access-reorder.md) にまとめる。
 
 ## ファイル操作の境界
 
