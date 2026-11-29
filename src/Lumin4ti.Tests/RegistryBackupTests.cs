@@ -1,3 +1,4 @@
+using System.Security;
 using System.Security.Principal;
 using Lumin4ti.Core.Services;
 using Lumin4ti.Core.Services.Windows.Cleanup.RegistryClean;
@@ -358,6 +359,130 @@ public sealed class RegistryBackupTests
             Assert.IsNotNull(store.ReadResult(id));
             store.Delete(id);
             Assert.IsEmpty(store.List());
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(parent, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // テスト専用の一時領域。残っても次回の別名に影響しない。
+            }
+        }
+    }
+
+    [TestMethod]
+    public void 実保護ストレージで旧版のSIDディレクトリがあっても一覧を返す()
+    {
+        if (!OperatingSystem.IsWindows() || !new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
+        {
+            Assert.Inconclusive("保護 ACL のディレクトリ作成に管理者権限が要ります。");
+        }
+
+        var parent = Path.Combine(Path.GetTempPath(), "Lumin4ti.Tests", "RegistryBackup-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(parent);
+        try
+        {
+            var root = Path.Combine(parent, "Lumin4ti", "backups");
+            var storage = new ProtectedBackupStorage(root, parent);
+            var store = new RegistryBackupStore(storage);
+            var id = store.Save(Document(ValueItem(RunPath, "Tool", 1, [1, 2])));
+            var legacy = Path.Combine(root, "registry", "S-1-5-21-1-2-3-1001");
+            Directory.CreateDirectory(legacy);
+            File.WriteAllText(Path.Combine(legacy, "x.json"), "{}");
+            File.WriteAllText(Path.Combine(root, "registry", "edge-background-off.json"), "{}");
+
+            Assert.AreEqual(id, store.List().Single());
+            Assert.IsTrue(File.Exists(Path.Combine(legacy, "x.json")));
+
+            // 述語なしの列挙 (予約キュー側の使い方) は SID 名のディレクトリも拒否する。
+            Assert.ThrowsExactly<SecurityException>(() => storage.EnumerateFileNames("registry", 100));
+
+            Directory.CreateDirectory(Path.Combine(root, "registry", "other"));
+            Assert.ThrowsExactly<SecurityException>(() => store.List());
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(parent, recursive: true);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // テスト専用の一時領域。残っても次回の別名に影響しない。
+            }
+        }
+    }
+
+    [TestMethod]
+    public void 実保護ストレージでEntra形式のSIDディレクトリも読み飛ばす()
+    {
+        WithRealStorage((root, storage, store, id) =>
+        {
+            var entra = Path.Combine(root, "registry", "S-1-12-1-1111-2222-3333-4444");
+            Directory.CreateDirectory(entra);
+            File.WriteAllText(Path.Combine(entra, "x.json"), "{}");
+
+            Assert.AreEqual(id, store.List().Single());
+        });
+    }
+
+    [TestMethod]
+    public void 旧版の利用者スコープ名は正規のSIDだけを認める()
+    {
+        Assert.IsTrue(ProtectedRegistryBackupFiles.IsLegacyUserScopeDirectory("S-1-12-1-1111-2222-3333-4444"));
+        Assert.IsTrue(ProtectedRegistryBackupFiles.IsLegacyUserScopeDirectory("S-1-5-21-1-2-3-1001"));
+        Assert.IsFalse(ProtectedRegistryBackupFiles.IsLegacyUserScopeDirectory("s-1-12-1-1111-2222-3333-4444"));
+        Assert.IsFalse(ProtectedRegistryBackupFiles.IsLegacyUserScopeDirectory("other"));
+        Assert.IsFalse(ProtectedRegistryBackupFiles.IsLegacyUserScopeDirectory(" "));
+    }
+
+    [TestMethod]
+    public void 実保護ストレージでSID名の再解析ポイントは拒否する()
+    {
+        WithRealStorage((root, storage, store, id) =>
+        {
+            var target = Path.Combine(Path.GetDirectoryName(root)!, "link-target");
+            Directory.CreateDirectory(target);
+            var link = Path.Combine(root, "registry", "S-1-5-21-1-2-3-1001");
+            Directory.CreateSymbolicLink(link, target);
+
+            Assert.ThrowsExactly<SecurityException>(() => store.List());
+        });
+    }
+
+    [TestMethod]
+    public void 実保護ストレージで読み飛ばしたディレクトリも件数の上限に数える()
+    {
+        WithRealStorage((root, storage, store, id) =>
+        {
+            Directory.CreateDirectory(Path.Combine(root, "registry", "S-1-12-1-1-2-3-4"));
+
+            // ファイル 1 件 + 読み飛ばし 1 件 = 2 件。
+            Assert.AreEqual(1, storage.EnumerateFileNames("registry", 2, ProtectedRegistryBackupFiles.IsLegacyUserScopeDirectory).Count);
+            Assert.ThrowsExactly<IOException>(() =>
+                storage.EnumerateFileNames("registry", 1, ProtectedRegistryBackupFiles.IsLegacyUserScopeDirectory));
+        });
+    }
+
+    private static void WithRealStorage(Action<string, ProtectedBackupStorage, RegistryBackupStore, string> body)
+    {
+        if (!OperatingSystem.IsWindows() || !new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator))
+        {
+            Assert.Inconclusive("保護 ACL のディレクトリ作成に管理者権限が要ります。");
+        }
+
+        var parent = Path.Combine(Path.GetTempPath(), "Lumin4ti.Tests", "RegistryBackup-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(parent);
+        try
+        {
+            var root = Path.Combine(parent, "Lumin4ti", "backups");
+            var storage = new ProtectedBackupStorage(root, parent);
+            var store = new RegistryBackupStore(storage);
+            var id = store.Save(Document(ValueItem(RunPath, "Tool", 1, [1, 2])));
+            body(root, storage, store, id);
         }
         finally
         {

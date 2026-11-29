@@ -62,7 +62,25 @@ internal sealed class ProtectedRegistryBackupFiles(ProtectedBackupStorage storag
     public void Delete(string relativePath) => storage.Delete(relativePath);
 
     public IReadOnlyList<string> EnumerateNames(string relativeDirectory, int limit) =>
-        storage.EnumerateFileNames(relativeDirectory, limit);
+        storage.EnumerateFileNames(relativeDirectory, limit, IsLegacyUserScopeDirectory);
+
+    /// <summary>
+    /// 旧版の設定切り替えの退避 (<c>registry\&lt;利用者の SID&gt;\*.json</c>) のディレクトリ名か。
+    /// 列挙で読み飛ばすだけで、参照・移行・削除しない。再解析ポイントは列挙側が先に拒否する。
+    /// </summary>
+    internal static bool IsLegacyUserScopeDirectory(string name)
+    {
+        // 旧版の書き込み元 (RegistryValueBackup.IsValidUserScope) と同じ条件。Entra ID の S-1-12-1-… も含む。
+        if (string.IsNullOrWhiteSpace(name)) return false;
+        try
+        {
+            return string.Equals(new System.Security.Principal.SecurityIdentifier(name).Value, name, StringComparison.Ordinal);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
 }
 
 /// <summary>

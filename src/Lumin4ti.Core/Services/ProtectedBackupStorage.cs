@@ -88,19 +88,29 @@ internal sealed class ProtectedBackupStorage
         return File.ReadAllText(GetFullPath(relativePath));
     }
 
-    internal IReadOnlyList<string> EnumerateFileNames(string relativeDirectory, int limit)
+    /// <summary>
+    /// 直下の通常ファイル名を列挙する。再解析ポイントは常に拒否する。ディレクトリは
+    /// <paramref name="skipDirectory"/> が名前を認めたものだけ、中に入らず読み飛ばす (件数の上限には数える)。
+    /// </summary>
+    internal IReadOnlyList<string> EnumerateFileNames(
+        string relativeDirectory, int limit, Func<string, bool>? skipDirectory = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(limit);
         var directory = GetFullPath(relativeDirectory);
         EnsureDirectoryChain(directory);
         using var entry = Windows.Actions.NativeCleanupEntry.Open(directory, true);
         var names = new List<string>();
+        var seen = 0;
         foreach (var child in entry.Enumerate())
         {
-            if ((child.Attributes & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+            if ((child.Attributes & FileAttributes.ReparsePoint) != 0)
                 throw new SecurityException("保護キューに通常ファイル以外の要素があります。");
-            if (names.Count >= limit) throw new IOException("保護キューのファイル数上限を超えています。");
-            names.Add(child.Name);
+            var isDirectory = (child.Attributes & FileAttributes.Directory) != 0;
+            if (isDirectory && (skipDirectory is null || !skipDirectory(child.Name)))
+                throw new SecurityException("保護キューに通常ファイル以外の要素があります。");
+            if (seen >= limit) throw new IOException("保護キューのファイル数上限を超えています。");
+            seen++;
+            if (!isDirectory) names.Add(child.Name);
         }
         return names;
     }
