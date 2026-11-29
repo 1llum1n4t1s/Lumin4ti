@@ -38,6 +38,7 @@ Lumin4ti は Windows 10/11 向けのメンテナンス・最適化 GUI ツール
 - コードレビューの前に [code-review-pitfalls.md](docs/agents/code-review-pitfalls.md) を読む。
 - リリースの実行手順を扱う前に [release-process.md](docs/agents/release-process.md) を読む。
 - ログ・デバッグ画面・winget・AUMID・ローカライズ・状態表示の変更時とコードレビュー前に [conventions.md](docs/agents/conventions.md) を読む。
+- UI 文言・17 言語の辞書を変える前に [localization.md](docs/agents/localization.md) を読む。
 - 配布・署名・リリース・移行コードを変える前に [cloudflare-r2-sigilune.md](docs/agents/cloudflare-r2-sigilune.md) を読む。
 - ドメインや更新 URL を変える前に [2026-07-2027-05-31.md](docs/agents/2026-07-2027-05-31.md) を読む。旧ホストの経路は期限 (2027/05/31) まで消さない。
 - 構造と設計判断は [DESIGN.md](DESIGN.md) を正本とする。
