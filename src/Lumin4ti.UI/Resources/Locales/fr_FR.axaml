@@ -174,7 +174,7 @@
 
   <!-- ===== Actions: Organize ===== -->
   <x:String x:Key="Text.Action.quick-access-sort.Label" xml:space="preserve">Trier les épingles de l'Accès rapide</x:String>
-  <x:String x:Key="Text.Action.quick-access-sort.Desc" xml:space="preserve">Trie les dossiers épinglés à l'Accès rapide par ordre croissant de chemin (sauvegarde la liste de raccourcis avant l'exécution).</x:String>
+  <x:String x:Key="Text.Action.quick-access-sort.Desc" xml:space="preserve">Trie les dossiers épinglés à l'Accès rapide par ordre croissant de chemin et détache les dossiers qui n'existent plus (sauvegarde la liste de raccourcis avant l'exécution).</x:String>
   <x:String x:Key="Text.Action.env-path-sort.Label" xml:space="preserve">Trier la variable d'environnement Path</x:String>
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">Déduplique et trie les entrées des variables d'environnement Path utilisateur et système par ordre croissant.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Désactiver les processus Edge en arrière-plan (économiser 100–300 Mo)</x:String>

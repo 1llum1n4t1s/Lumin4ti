@@ -76,8 +76,10 @@ public sealed class UnelevatedCommandExecutorTests
     [TestMethod]
     public void 長いクイックアクセスscriptは環境ブロック上限内へ圧縮できる()
     {
-        var encoded = UnelevatedCommandExecutor.EncodeScriptForEnvironment(
-            QuickAccessSortAction.PowerShellScript);
+        // 割り当て済み文字を 26 文字すべて埋め込んだ最長のスクリプトで確かめる。
+        var longestScript = QuickAccessSortAction.BuildPowerShellScript(
+            Enumerable.Range('A', 26).Select(code => (char)code));
+        var encoded = UnelevatedCommandExecutor.EncodeScriptForEnvironment(longestScript);
         var environmentBlock = UnelevatedCommandExecutor.BuildEnvironmentBlock(
             new Dictionary<string, string>
             {
@@ -86,7 +88,7 @@ public sealed class UnelevatedCommandExecutorTests
             });
 
         Assert.IsTrue(environmentBlock.Length < 32767, environmentBlock.Length.ToString());
-        Assert.AreEqual(QuickAccessSortAction.PowerShellScript, DecodeScript(encoded));
+        Assert.AreEqual(longestScript, DecodeScript(encoded));
     }
 
     [TestMethod]

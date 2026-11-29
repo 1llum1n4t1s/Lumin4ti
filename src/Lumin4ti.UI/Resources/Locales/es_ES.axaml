@@ -174,7 +174,7 @@
 
   <!-- ===== Actions: Organize ===== -->
   <x:String x:Key="Text.Action.quick-access-sort.Label" xml:space="preserve">Ordenar los anclajes de Quick Access</x:String>
-  <x:String x:Key="Text.Action.quick-access-sort.Desc" xml:space="preserve">Ordena las carpetas ancladas a Quick Access en orden ascendente por ruta (hace una copia de seguridad de la jump list antes de ejecutarse).</x:String>
+  <x:String x:Key="Text.Action.quick-access-sort.Desc" xml:space="preserve">Ordena las carpetas ancladas a Quick Access en orden ascendente por ruta y desancla las carpetas que ya no existen (hace una copia de seguridad de la jump list antes de ejecutarse).</x:String>
   <x:String x:Key="Text.Action.env-path-sort.Label" xml:space="preserve">Ordenar la variable de entorno Path</x:String>
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">Elimina duplicados y ordena en orden ascendente las entradas de las variables de entorno Path de usuario y de sistema.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Desactivar los procesos en segundo plano de Edge (ahorra 100–300 MB)</x:String>

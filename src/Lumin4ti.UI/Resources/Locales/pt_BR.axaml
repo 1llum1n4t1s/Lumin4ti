@@ -174,7 +174,7 @@
 
   <!-- ===== Actions: Organize ===== -->
   <x:String x:Key="Text.Action.quick-access-sort.Label" xml:space="preserve">Ordenar os itens fixados no Quick Access</x:String>
-  <x:String x:Key="Text.Action.quick-access-sort.Desc" xml:space="preserve">Ordena as pastas fixadas no Quick Access em ordem crescente por caminho (faz backup da jump list antes de executar).</x:String>
+  <x:String x:Key="Text.Action.quick-access-sort.Desc" xml:space="preserve">Ordena as pastas fixadas no Quick Access em ordem crescente por caminho e desafixa as pastas que não existem mais (faz backup da jump list antes de executar).</x:String>
   <x:String x:Key="Text.Action.env-path-sort.Label" xml:space="preserve">Ordenar a variável de ambiente Path</x:String>
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">Remove duplicatas e ordena em ordem crescente as entradas das variáveis de ambiente Path de usuário e de sistema.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Desativar processos do Edge em segundo plano (economiza 100–300 MB)</x:String>

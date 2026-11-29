@@ -14,18 +14,35 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
 {
     private const int MaximumResultCharacters = 1024 * 1024;
     internal static TimeSpan TransactionTimeout { get; } = TimeSpan.FromMinutes(5);
-    private readonly IUnelevatedCommandExecutor _executor;
+    private const string AssignedLettersPlaceholder = "LUMIN4TI_HKLM_ASSIGNED_LETTERS_PLACEHOLDER";
+    private const int MaximumRemovedPaths = 250;
+    private static readonly System.Text.RegularExpressions.Regex AssignedLetterNamePattern = new(
+        @"^(?:\\DosDevices\\)?([A-Za-z]):$",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant,
+        TimeSpan.FromSeconds(1));
 
-    internal QuickAccessSortAction(IUnelevatedCommandExecutor executor)
+    private readonly IUnelevatedCommandExecutor _executor;
+    private readonly Func<IReadOnlyCollection<char>> _assignedLettersProvider;
+
+    /// <param name="executor">medium token で PowerShell を実行する実行器。</param>
+    /// <param name="assignedLettersProvider">
+    /// HKLM の MountedDevices と DOS Devices から割り当て済みのドライブ文字を返す。
+    /// 省略時は <see cref="Microsoft.Win32.Registry"/> から読む。
+    /// </param>
+    internal QuickAccessSortAction(
+        IUnelevatedCommandExecutor executor,
+        Func<IReadOnlyCollection<char>>? assignedLettersProvider = null)
     {
         _executor = executor ?? throw new ArgumentNullException(nameof(executor));
+        _assignedLettersProvider = assignedLettersProvider ?? ReadAssignedDriveLettersFromRegistry;
     }
 
     public string Id => "quick-access-sort";
 
     public string Label => "クイックアクセスのピン留めをソート";
 
-    public string Description => "クイックアクセスにピン留めしたフォルダをパスの昇順に並べ替えます (実行前にジャンプリストをバックアップします)。";
+    public string Description =>
+        "クイックアクセスにピン留めしたフォルダをパスの昇順に並べ替え、存在しないフォルダのピン留めを外します (実行前にジャンプリストをバックアップします)。";
 
     public CommandCategory Category => CommandCategory.Organize;
 
@@ -33,16 +50,41 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
 
     public bool IsLongRunning => true;
 
-    internal static string PowerShellScript =>
+    /// <summary>割り当て済みの HKLM ドライブ文字なしのスクリプト (検査用)。実行時は <see cref="BuildPowerShellScript"/> を使う。</summary>
+    internal static string PowerShellScript => BuildPowerShellScript([]);
+
+    /// <summary>
+    /// 昇格側が HKLM から読んだ割り当て済みドライブ文字だけ ([A-Z]) をスクリプトへ埋め込む。
+    /// 外部プロセスを増やさず、medium 側は HKLM を読まない。
+    /// </summary>
+    internal static string BuildPowerShellScript(IEnumerable<char> hklmAssignedLetters)
+    {
+        ArgumentNullException.ThrowIfNull(hklmAssignedLetters);
+        var literal = string.Join(
+            ",",
+            hklmAssignedLetters
+                .Select(char.ToUpperInvariant)
+                .Where(letter => letter is >= 'A' and <= 'Z')
+                .Distinct()
+                .Order()
+                .Select(letter => $"'{letter}'"));
+        return ScriptTemplate.Replace(AssignedLettersPlaceholder, literal, StringComparison.Ordinal);
+    }
+
+    private const string ScriptTemplate =
         """
         Set-StrictMode -Version 3.0
         $ErrorActionPreference = 'Stop'
         $quickAccessNamespace = 'shell:::{679f85cb-0220-4080-b29b-5540cc05aab6}'
+        $hklmAssignedLetters = @(LUMIN4TI_HKLM_ASSIGNED_LETTERS_PLACEHOLDER)
+        $installedDriveLetterSoftware = @()
+        $maximumMissingRemovals = 50
         $result = [ordered]@{
-            SchemaVersion = 3
+            SchemaVersion = 4
             Status = 'error'
             PinnedCount = 0
             PreservedPaths = @()
+            RemovedMissingPaths = @()
             SkipReason = $null
             BackupPath = $null
             BackupFailed = $false
@@ -103,6 +145,122 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
                 }
             }
             return $false
+        }
+
+        function Get-BaseException($errorRecord) {
+            $exception = $errorRecord.Exception
+            while ($exception -is [Management.Automation.MethodInvocationException] -and
+                $null -ne $exception.InnerException) {
+                $exception = $exception.InnerException
+            }
+            return $exception
+        }
+
+        # 存在しないと断定できる場合だけ $true。FileNotFound / DirectoryNotFound 以外の例外
+        # (アクセス拒否・パス不正など) は存在を断定できないため $false (残す) とする。
+        function Test-EntryNotFound([string]$path) {
+            try {
+                [void][IO.File]::GetAttributes($path)
+                return $false
+            }
+            catch {
+                $base = Get-BaseException $_
+                return ($base -is [IO.FileNotFoundException] -or $base -is [IO.DirectoryNotFoundException])
+            }
+        }
+
+        # 上位に存在するフォルダーが再解析ポイント (OneDrive・ジャンクション等) なら、
+        # 配下の不在を断定できないため残す。確認できない例外も残す。
+        function Test-AncestorHasReparsePoint([string]$path) {
+            $parent = [IO.Path]::GetDirectoryName($path.TrimEnd('\'))
+            while (-not [string]::IsNullOrEmpty($parent)) {
+                try {
+                    $attributes = [IO.File]::GetAttributes($parent)
+                    if (($attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return $true }
+                }
+                catch {
+                    $base = Get-BaseException $_
+                    if (-not ($base -is [IO.FileNotFoundException] -or $base -is [IO.DirectoryNotFoundException])) {
+                        return $true
+                    }
+                }
+                $parent = [IO.Path]::GetDirectoryName($parent)
+            }
+            return $false
+        }
+
+        # ドライブ文字自体が OS のどこにも割り当てられていないか。
+        # MountedDevices と DOS Devices は昇格側が読んだ文字 ($hklmAssignedLetters)、
+        # ネットワークドライブは medium 側の HKCU:\Network を見る。
+        function Test-DriveLetterUnassigned([string]$letter) {
+            if ($letter -notmatch '^[A-Z]$') { return $false }
+            if ($hklmAssignedLetters -contains $letter) { return $false }
+            return -not (Test-Path -LiteralPath ('HKCU:\Network\' + $letter))
+        }
+
+        # ドライブ文字を割り当てる既知アプリ (起動時にだけ文字を割り当てるため、停止中は未割り当てに見える)。
+        # 導入済みかはファイルの存在確認だけで判定する (レジストリ書き込み・プロセス起動なし)。
+        # 限界: 見ているのはこの一覧だけで、一覧外のソフトが割り当てるドライブ文字は
+        # 未割り当てと見なされ、(b) で外れ得る。版フォルダー (Google ドライブ) が無い残骸は未導入扱い。
+        $driveLetterSoftware = @(
+            @{ Name = 'Google Drive'; Paths = @("$env:ProgramFiles\Google\Drive File Stream\*\GoogleDriveFS.exe") },
+            @{ Name = 'VeraCrypt'; Paths = @("$env:ProgramFiles\VeraCrypt\VeraCrypt.exe", "${env:ProgramFiles(x86)}\VeraCrypt\VeraCrypt.exe") },
+            @{ Name = 'rclone'; Paths = @(
+                "$env:ProgramFiles\rclone\rclone.exe",
+                "$env:LOCALAPPDATA\Microsoft\WinGet\Links\rclone.exe",
+                "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\Rclone.Rclone_*\*\rclone.exe") },
+            @{ Name = 'Cryptomator'; Paths = @("$env:ProgramFiles\Cryptomator\Cryptomator.exe", "$env:LOCALAPPDATA\Programs\Cryptomator\Cryptomator.exe") },
+            @{ Name = 'pCloud Drive'; Paths = @("$env:ProgramFiles\pCloud Drive\pCloud.exe", "$env:LOCALAPPDATA\pCloud\pCloud.exe") },
+            @{ Name = 'Box Drive'; Paths = @("$env:ProgramFiles\Box\Box\Box.exe") },
+            @{ Name = 'ImDisk'; Paths = @("$env:SystemRoot\System32\imdisk.exe") },
+            @{ Name = 'WinFsp'; Paths = @("${env:ProgramFiles(x86)}\WinFsp\bin\winfsp-x64.dll", "$env:ProgramFiles\WinFsp\bin\winfsp-x64.dll") },
+            @{ Name = 'Dokan'; Paths = @("$env:SystemRoot\System32\drivers\dokan*.sys", "$env:ProgramFiles\Dokan\*\dokan*.dll") }
+        )
+
+        function Get-InstalledDriveLetterSoftware {
+            $installed = @()
+            foreach ($software in $driveLetterSoftware) {
+                foreach ($pattern in $software.Paths) {
+                    try {
+                        if (Test-Path -Path $pattern -PathType Leaf) {
+                            $installed += [string]$software.Name
+                            break
+                        }
+                    }
+                    catch { }
+                }
+            }
+            return $installed
+        }
+
+        # Shell で開けない項目のうち、存在しないと確実に言えるものだけ $true。
+        # UNC・::{GUID}・shell:・ライブラリ・準備未完了・ネットワーク・CD・Removable は常に $false。
+        function Test-PinnedPathMissing([string]$path) {
+            if ($path -notmatch '^[A-Za-z]:\\') { return $false }
+            try {
+                $letter = $path.Substring(0, 1).ToUpperInvariant()
+                $drive = [IO.DriveInfo]::new($letter + ':\')
+                $driveType = $drive.DriveType
+                if ($driveType -eq [IO.DriveType]::NoRootDirectory) {
+                    if (-not (Test-DriveLetterUnassigned $letter)) { return $false }
+                    if ($installedDriveLetterSoftware.Count -gt 0) {
+                        Add-Warning ('ドライブ文字を割り当てる既知のソフト (' +
+                            ($installedDriveLetterSoftware -join ', ') + ') が導入済みのため、未割り当ての ' +
+                            $letter + ': は存在しないと判定せず外さずに残します: ' + $path)
+                        return $false
+                    }
+                    return $true
+                }
+                if ($driveType -notin @([IO.DriveType]::Fixed, [IO.DriveType]::Ram)) {
+                    return $false
+                }
+                if (-not $drive.IsReady) { return $false }
+                if (-not (Test-EntryNotFound $path)) { return $false }
+                return -not (Test-AncestorHasReparsePoint $path)
+            }
+            catch {
+                return $false
+            }
         }
 
         function Get-PinnedItems($shell) {
@@ -182,6 +340,73 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
                 }
             }
             return $true
+        }
+
+        function Format-PathList($paths) {
+            return (Limit-Text ((@($paths) | ForEach-Object { [string]$_ }) -join ' | ') 1500)
+        }
+
+        # 実状態の検証は位置に依存させない。再ピン留めした項目の位置は Shell が決めるため、
+        # 「集合が一致する (大文字小文字無視)」ことと、
+        # $order が指定されたときだけ「開ける項目 ($preserved 以外) の並びが $order と一致する」ことを確かめる。
+        function Test-PinnedState($actual, $expected, $preserved, $order) {
+            $actualPaths = @($actual)
+            $expectedPaths = @($expected)
+            if ($actualPaths.Count -ne $expectedPaths.Count) { return $false }
+            foreach ($path in $expectedPaths) {
+                if (-not (Test-PathInSet ([string]$path) $actualPaths)) { return $false }
+            }
+            if ($null -eq $order) { return $true }
+
+            $movableActual = @($actualPaths | Where-Object { -not (Test-PathInSet ([string]$_) $preserved) })
+            return (Test-PathSequence $movableActual $order)
+        }
+
+        # 反映遅れを吸収するため、新しい Shell.Application で最大約 5 秒・500ms ごとに取り直す。
+        # 不一致のまま終わったときは、実際と期待の並びを警告へ残す。
+        function Wait-PinnedState($expected, $preserved, $order, [string]$label) {
+            $actual = @()
+            for ($attempt = 0; $attempt -lt 10; $attempt++) {
+                if ($attempt -gt 0) { Start-Sleep -Milliseconds 500 }
+                $verificationShell = New-Object -ComObject Shell.Application
+                $actual = @(Get-PinnedPaths $verificationShell)
+                if (Test-PinnedState $actual $expected $preserved $order) {
+                    return [pscustomobject]@{ Matched = $true; Actual = $actual }
+                }
+            }
+            Add-Warning ($label + ' 実際: ' + (Format-PathList $actual))
+            Add-Warning ($label + ' 期待(集合): ' + (Format-PathList $expected))
+            if ($null -ne $order) {
+                Add-Warning ($label + ' 期待(開ける項目の昇順): ' + (Format-PathList $order))
+            }
+            return [pscustomobject]@{ Matched = $false; Actual = $actual }
+        }
+
+        # 項目自身の「外す」verb だけで外し、1 件ごとに一覧から消えたことを取り直して確認する。
+        function Remove-MissingPin([string]$path) {
+            $removalShell = New-Object -ComObject Shell.Application
+            $namespace = $removalShell.NameSpace($quickAccessNamespace)
+            if ($null -eq $namespace) {
+                throw '存在しないピン留めの解除中にクイックアクセス名前空間を取得できませんでした'
+            }
+            $unpinVerb = $null
+            foreach ($item in @($namespace.Items())) {
+                if ([string]::Equals([string]$item.Path, $path, [StringComparison]::OrdinalIgnoreCase)) {
+                    $unpinVerb = Find-QuickAccessVerb -Verbs ($item.Verbs()) -WantUnpin $true
+                    if ($null -ne $unpinVerb) { break }
+                }
+            }
+            if ($null -eq $unpinVerb) {
+                throw ('存在しないピン留めの解除操作を取得できませんでした: ' + $path)
+            }
+
+            [void]$unpinVerb.DoIt()
+            for ($attempt = 0; $attempt -lt 10; $attempt++) {
+                Start-Sleep -Milliseconds 500
+                $verificationShell = New-Object -ComObject Shell.Application
+                if (-not (Test-PathInSet $path (Get-PinnedPaths $verificationShell))) { return }
+            }
+            throw ('存在しないピン留めを外せませんでした: ' + $path)
         }
 
         function New-VerifiedBackup([string]$sourcePath, [string]$backupPath) {
@@ -418,7 +643,8 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
             if (-not (Test-PathSequence $actual $originalPaths)) {
                 Add-Warning 'バックアップの反映をShell verbで同期してから再検証します'
                 # 開けない項目は付け直せないため残し、開ける項目だけを元の順序で付け直す。
-                # Shell verb での中間状態は「残した項目 + 付け直した項目」になり、
+                # Shell verb での中間状態は位置を問わず「残した項目 + 付け直した項目」の集合になり、
+                # 付け直した項目の並びだけが元の相対順と一致する。
                 # 元の並びは直後のバックアップ再適用と最終検証で確定させる。
                 $unavailable = @($originalPaths | Where-Object { -not (Test-FolderAvailable $shell $_) })
                 $repinPaths = @($originalPaths | Where-Object { -not (Test-PathInSet $_ $unavailable) })
@@ -427,8 +653,8 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
                 $intermediateExpected = @(Get-PinnedPaths $shell) + $repinPaths
                 Add-PinnedPaths $shell $repinPaths $true
                 Start-Sleep -Milliseconds 600
-                $actual = @(Get-PinnedPaths $shell)
-                if (-not (Test-PathSequence $actual $intermediateExpected)) {
+                $intermediate = Wait-PinnedState $intermediateExpected $unavailable $repinPaths '復元途中の検証に失敗:'
+                if (-not $intermediate.Matched) {
                     throw 'Shell verbによる元のピン留め状態の復元検証に失敗しました'
                 }
 
@@ -437,9 +663,18 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
                 Start-Sleep -Milliseconds 600
             }
 
-            $finalShell = New-Object -ComObject Shell.Application
-            $finalPaths = @(Get-PinnedPaths $finalShell)
-            if (-not (Test-PathSequence $finalPaths $originalPaths)) {
+            # 完全一致のまま、反映遅れだけ新しい Shell.Application で最大約 5 秒・500ms ごとに取り直して吸収する。
+            $finalPaths = @()
+            $finalMatched = $false
+            for ($attempt = 0; $attempt -lt 10 -and -not $finalMatched; $attempt++) {
+                if ($attempt -gt 0) { Start-Sleep -Milliseconds 500 }
+                $finalShell = New-Object -ComObject Shell.Application
+                $finalPaths = @(Get-PinnedPaths $finalShell)
+                $finalMatched = Test-PathSequence $finalPaths $originalPaths
+            }
+            if (-not $finalMatched) {
+                Add-Warning ('復元後の検証に失敗: 実際: ' + (Format-PathList $finalPaths))
+                Add-Warning ('復元後の検証に失敗: 期待: ' + (Format-PathList $originalPaths))
                 throw 'バックアップ復元後の実際のピン留め状態が元の並びと一致しません'
             }
             $finalHash = (Get-FileHash -LiteralPath $jumpList -Algorithm SHA256 -ErrorAction Stop).Hash
@@ -503,15 +738,28 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
                 throw 'ピン留め件数が安全上限の250件を超えています'
             }
 
-            # 削除済みドライブ・アンインストール済みクラウドドライブ等を指すピン留めは
-            # 外すと付け直せない。自動で消すと一時的に外したUSB等の利用者データも失うため、
-            # 外さずに元の相対順のまま残し、開ける項目だけを並べ替える。
-            $preserved = @($pinnedItems |
-                Where-Object { -not (Test-FolderAvailable $shell ([string]$_.Path)) } |
+            # 開けないピン留めは、存在しないと確実に言えるもの ($missing) だけを外す対象にする。
+            # それ以外 (UNC・::{GUID}・shell:・ライブラリ・準備未完了・ネットワーク・CD) は、
+            # 外すと付け直せず一時的に外したUSB等の利用者データも失うため、外さずに残す。
+            $unavailableItems = @($pinnedItems | Where-Object { -not (Test-FolderAvailable $shell ([string]$_.Path)) })
+            $installedDriveLetterSoftware = @(Get-InstalledDriveLetterSoftware)
+            $missingCandidates = @($unavailableItems |
+                Where-Object { Test-PinnedPathMissing ([string]$_.Path) } |
+                ForEach-Object { [string]$_.Path })
+            # 外す件数に上限を設け (5 分の transaction timeout に届かないように)、超えた分は外さず残す。
+            $missing = @($missingCandidates | Select-Object -First $maximumMissingRemovals)
+            if ($missingCandidates.Count -gt $missing.Count) {
+                Add-Warning ('存在しないピン留めが ' + $missingCandidates.Count + ' 件ありますが、外すのは先頭の ' +
+                    $maximumMissingRemovals + ' 件までです。残りは外さずに残します (もう一度実行すると続きを外します)')
+            }
+            $preserved = @($unavailableItems |
+                Where-Object { -not (Test-PathInSet ([string]$_.Path) $missing) } |
                 ForEach-Object { [string]$_.Path })
             $result.PreservedPaths = @($preserved)
-            $movableItems = @($pinnedItems | Where-Object { -not (Test-PathInSet ([string]$_.Path) $preserved) })
-            if ($movableItems.Count -le 1) {
+            $movableItems = @($pinnedItems | Where-Object {
+                -not (Test-PathInSet ([string]$_.Path) $preserved) -and
+                -not (Test-PathInSet ([string]$_.Path) $missing) })
+            if ($missing.Count -eq 0 -and $movableItems.Count -le 1) {
                 $result.SkipReason = 'single'
                 return
             }
@@ -519,21 +767,14 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
             $sorted = @($movableItems |
                 Sort-Object @{ Expression = { [string]$_.Path }; Ascending = $true } |
                 ForEach-Object { [string]$_.Path })
-            # 付け直した項目は末尾へ追加されるため、到達可能な並びは
-            # 「残した項目 (元の相対順) + 並べ替えた項目」だけになる。
-            # スキップ判定と変更後の実状態検証は同じこの並びを基準にする。
-            $expected = @($preserved) + @($sorted)
-            $alreadySorted = $true
-            for ($index = 0; $index -lt $pinned.Count; $index++) {
-                if (-not [string]::Equals($pinned[$index], $expected[$index], [StringComparison]::Ordinal)) {
-                    $alreadySorted = $false
-                    break
-                }
-            }
-            if ($alreadySorted) {
+            # 再ピン留めした項目の位置は Shell が決めるため、位置は保証しない。
+            # スキップ判定と変更後の実状態検証は、集合の一致と
+            # 「開ける項目だけの並びが昇順」を基準にする。外す対象があればスキップしない。
+            if ($missing.Count -eq 0 -and (Test-PinnedState $pinned $pinned $preserved $sorted)) {
                 $result.SkipReason = 'sorted'
                 return
             }
+            $remaining = @($pinned | Where-Object { -not (Test-PathInSet ([string]$_) $missing) })
 
             try {
                 $backupHash = New-VerifiedBackup $jumpList $backupPath
@@ -549,13 +790,26 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
             Save-PendingJournal $journalPath $jumpList $backupPath $backupHash $pinned
             try {
                 $result.MutationStarted = $true
-                Remove-AllPinned $shell $preserved
-                Start-Sleep -Milliseconds 600
-                Add-PinnedPaths $shell $sorted $false
-                Start-Sleep -Milliseconds 600
+                foreach ($missingPath in $missing) {
+                    Remove-MissingPin $missingPath
+                }
+                if ($missing.Count -gt 0) {
+                    $afterRemoval = Wait-PinnedState $remaining $preserved $null '存在しないピン留めを外した後の検証に失敗:'
+                    if (-not $afterRemoval.Matched) {
+                        throw '存在しないピン留めを外した後の実際のピン留めが期待値と一致しません'
+                    }
+                }
 
-                $actual = @(Get-PinnedPaths $shell)
-                if (-not (Test-PathSequence $actual $expected)) {
+                $current = @(Get-PinnedPaths (New-Object -ComObject Shell.Application))
+                if (-not (Test-PinnedState $current $remaining $preserved $sorted)) {
+                    Remove-AllPinned $shell $preserved
+                    Start-Sleep -Milliseconds 600
+                    Add-PinnedPaths $shell $sorted $false
+                    Start-Sleep -Milliseconds 600
+                }
+
+                $final = Wait-PinnedState $remaining $preserved $sorted '並べ替え後の検証に失敗:'
+                if (-not $final.Matched) {
                     foreach ($folderPath in $sorted) {
                         Add-FailedPath $folderPath
                     }
@@ -563,6 +817,7 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
                 }
 
                 $result.SuccessCount = $sorted.Count
+                $result.RemovedMissingPaths = @($missing)
                 $result.VerificationSucceeded = $true
                 Remove-PendingJournal $journalPath
             }
@@ -572,6 +827,7 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
                     Add-FailedPath $folderPath
                 }
                 $result.SuccessCount = 0
+                $result.RemovedMissingPaths = @()
                 $result.RecoveryAttempted = $true
                 try {
                     Restore-OriginalState $shell $pinned $jumpList $backupPath $backupHash
@@ -637,7 +893,7 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
         // 変更前に medium process が永続 journal を確定するため、watchdog / キャンセルで
         // kill されても次回実行の先頭で検証済み backup から復旧できる。
         var execution = await _executor.RunPowerShellAsync(
-            PowerShellScript,
+            BuildPowerShellScript(GetAssignedLetters()),
             TransactionTimeout,
             ct).ConfigureAwait(false);
         if (!TryParseScriptResult(execution.ResultJson, out var result, out var parseFailure))
@@ -663,6 +919,11 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
                 ? result.Error
                 : execution.Error;
             LoggerBootstrap.Log.Error($"{Id}: medium process が失敗 (exit={execution.ExitCode}): {reason}");
+            foreach (var warning in result.Warnings.Take(20))
+            {
+                LoggerBootstrap.Log.Warn($"{Id}: {Sanitize(warning)}");
+            }
+
             var recoveryStatus = result.MutationStarted
                 ? result.RestoredFromBackup && result.VerificationSucceeded
                     ? " 元のピン留め状態は検証済みバックアップから自動復元し、実状態も確認済みです。"
@@ -677,14 +938,33 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
             $"  - 検出: ピン留め {result.PinnedCount} 件",
         };
 
-        // 開けないピン留めを残した場合は「想定内の一部未処理」として Partial で伝える。
+        // 存在しないと確実に言えるピン留めは外し、結果とログに示す (Ok のまま)。
+        if (result.RemovedMissingPaths.Length > 0)
+        {
+            foreach (var path in result.RemovedMissingPaths.Take(20))
+            {
+                lines.Add($"  - 存在しないため外しました: {Sanitize(path)}");
+            }
+
+            if (result.RemovedMissingPaths.Length > 20)
+            {
+                lines.Add($"  - ほか {result.RemovedMissingPaths.Length - 20} 件も存在しないため外しました");
+            }
+
+            LoggerBootstrap.Log.Info(
+                $"{Id}: 存在しないピン留め {result.RemovedMissingPaths.Length} 件を外しました: " +
+                string.Join(", ", result.RemovedMissingPaths.Take(20).Select(Sanitize)));
+        }
+
+        // 開けないが存在を断定できないピン留めを残した場合は、
+        // 「想定内の一部未処理」として Partial で伝える。
         // 自動では外さないため、利用者が不要と判断したら手動で外せるようパスを示す。
         var hasPreserved = result.PreservedPaths.Length > 0;
         void AddPreservedLines()
         {
             foreach (var path in result.PreservedPaths.Take(20))
             {
-                lines.Add($"  - 開けないため外さずに先頭へ残しました: {Sanitize(path)}");
+                lines.Add($"  - 開けないため外さずに残しました: {Sanitize(path)}");
             }
 
             if (result.PreservedPaths.Length > 20)
@@ -788,13 +1068,17 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
         {
             result = Lumin4tiJson.Deserialize<QuickAccessScriptResult>(json) ??
                 throw new JsonException("結果 JSON が null です");
-            if (result.SchemaVersion != 3 ||
+            if (result.SchemaVersion != 4 ||
                 result.Status is not ("ok" or "error") ||
                 result.PinnedCount is < 0 or > 10000 ||
                 result.SuccessCount is < 0 or > 10000 ||
                 result.PreservedPaths is null ||
                 result.PreservedPaths.Length > result.PinnedCount ||
                 result.PreservedPaths.Any(value => !IsBoundedText(value, 32767)) ||
+                result.RemovedMissingPaths is null ||
+                result.RemovedMissingPaths.Length > MaximumRemovedPaths ||
+                result.RemovedMissingPaths.Any(value => !IsBoundedText(value, 32767)) ||
+                result.RemovedMissingPaths.Intersect(result.PreservedPaths, StringComparer.OrdinalIgnoreCase).Any() ||
                 result.FailedPaths is null ||
                 result.UnrecoveredPaths is null ||
                 result.Warnings is null ||
@@ -836,6 +1120,7 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
                      result.BackupVerified ||
                      result.MutationStarted ||
                      result.SuccessCount != 0 ||
+                     result.RemovedMissingPaths.Length != 0 ||
                      result.FailedPaths.Length != 0 ||
                      result.UnrecoveredPaths.Length != 0);
                 var invalidRecoveredInterruption = isRecoveredInterruption &&
@@ -846,6 +1131,7 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
                      !result.RestoredFromBackup ||
                      !result.VerificationSucceeded ||
                      result.SuccessCount != 0 ||
+                     result.RemovedMissingPaths.Length != 0 ||
                      result.FailedPaths.Length != 0 ||
                      result.UnrecoveredPaths.Length != 0);
                 if ((!isOrdinarySkip && !isRecoveredInterruption) ||
@@ -866,7 +1152,8 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
                     result.RecoveryAttempted ||
                     result.RestoredFromBackup ||
                     !result.VerificationSucceeded ||
-                    result.SuccessCount + result.PreservedPaths.Length != result.PinnedCount ||
+                    result.SuccessCount + result.PreservedPaths.Length + result.RemovedMissingPaths.Length !=
+                    result.PinnedCount ||
                     result.FailedPaths.Length != 0 ||
                     result.UnrecoveredPaths.Length != 0)
                 {
@@ -886,6 +1173,7 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
 
                 var invalidFailureState = result.SkipReason is not null ||
                     result.SuccessCount != 0 ||
+                    result.RemovedMissingPaths.Length != 0 ||
                     !result.MutationStarted &&
                     (result.FailedPaths.Length != 0 ||
                      result.UnrecoveredPaths.Length != 0) ||
@@ -913,6 +1201,55 @@ public sealed class QuickAccessSortAction : IMaintenanceAction
         }
     }
 
+    private IReadOnlyCollection<char> GetAssignedLetters()
+    {
+        try
+        {
+            return _assignedLettersProvider();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // 割り当て状況を読めないときは、ドライブ文字が無いことを断定できないため
+            // 全文字を割り当て済みとして扱い、(b) の判定で外さない。
+            LoggerBootstrap.Log.Warn($"{Id}: ドライブ文字の割り当てを読めないため、未割り当て文字の判定を無効にします: {ex.Message}");
+            return [.. Enumerable.Range('A', 26).Select(code => (char)code)];
+        }
+    }
+
+    /// <summary>MountedDevices / DOS Devices の値名 (<c>\DosDevices\X:</c> または <c>X:</c>) から文字を取り出す。</summary>
+    internal static IReadOnlyCollection<char> ParseAssignedLetters(IEnumerable<string> valueNames)
+    {
+        ArgumentNullException.ThrowIfNull(valueNames);
+        var letters = new SortedSet<char>();
+        foreach (var name in valueNames)
+        {
+            var match = AssignedLetterNamePattern.Match(name);
+            if (match.Success)
+            {
+                letters.Add(char.ToUpperInvariant(match.Groups[1].Value[0]));
+            }
+        }
+
+        return letters;
+    }
+
+    private static IReadOnlyCollection<char> ReadAssignedDriveLettersFromRegistry()
+    {
+        var names = new List<string>();
+        foreach (var subKey in new[]
+                 {
+                     @"SYSTEM\MountedDevices",
+                     @"SYSTEM\CurrentControlSet\Control\Session Manager\DOS Devices",
+                 })
+        {
+            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(subKey)
+                ?? throw new InvalidOperationException($"HKLM\\{subKey} を開けません");
+            names.AddRange(key.GetValueNames());
+        }
+
+        return ParseAssignedLetters(names);
+    }
+
     private static bool IsBoundedText(string? value, int maximumLength) =>
         value is not null && value.Length <= maximumLength && !value.Contains('\0');
 
@@ -937,9 +1274,12 @@ internal sealed class QuickAccessScriptResult
     public int PinnedCount { get; set; }
 
     /// <summary>
-    /// 開けない (付け直せない) ため外さずに残したピン留めのパス。元の相対順で先頭に残る。
+    /// 開けない (付け直せない) が存在を断定できないため外さずに残したピン留めのパス。位置は保証しない。
     /// </summary>
     public string[] PreservedPaths { get; set; } = [];
+
+    /// <summary>存在しないと確実に判定し、ピン留めを外したパス。<see cref="PreservedPaths"/> と重複しない。</summary>
+    public string[] RemovedMissingPaths { get; set; } = [];
 
     public string? SkipReason { get; set; }
 

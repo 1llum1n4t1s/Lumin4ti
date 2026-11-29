@@ -174,7 +174,7 @@
 
   <!-- ===== Actions: Organize ===== -->
   <x:String x:Key="Text.Action.quick-access-sort.Label" xml:space="preserve">Affixa Quick Access ordina</x:String>
-  <x:String x:Key="Text.Action.quick-access-sort.Desc" xml:space="preserve">Directoria ad Quick Access affixa in ordinem ascendentem per semitam ordinat (indicem saltus ante exsecutionem servat).</x:String>
+  <x:String x:Key="Text.Action.quick-access-sort.Desc" xml:space="preserve">Directoria ad Quick Access affixa in ordinem ascendentem per semitam ordinat et directoria non iam exstantia solvit (indicem saltus ante exsecutionem servat).</x:String>
   <x:String x:Key="Text.Action.env-path-sort.Label" xml:space="preserve">Variabilem ambitus Path ordina</x:String>
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">Introitus variabilium ambitus Path usoris et systematis deduplicat et in ordinem ascendentem ordinat.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Processus Edge in fundo exstingue (100–300 MB serva)</x:String>

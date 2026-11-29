@@ -174,7 +174,7 @@
 
   <!-- ===== Actions: Organize ===== -->
   <x:String x:Key="Text.Action.quick-access-sort.Label" xml:space="preserve">Упорядкувати закріплені елементи Quick Access</x:String>
-  <x:String x:Key="Text.Action.quick-access-sort.Desc" xml:space="preserve">Сортує папки, закріплені в Quick Access, за зростанням шляхів (перед запуском створює резервну копію списку переходів).</x:String>
+  <x:String x:Key="Text.Action.quick-access-sort.Desc" xml:space="preserve">Сортує папки, закріплені в Quick Access, за зростанням шляхів і відкріплює неіснуючі папки (перед запуском створює резервну копію списку переходів).</x:String>
   <x:String x:Key="Text.Action.env-path-sort.Label" xml:space="preserve">Упорядкувати змінну середовища Path</x:String>
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">Видаляє дублікати та сортує за зростанням записи користувацької та системної змінних середовища Path.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Вимкнути фонові процеси Edge (заощадження 100–300 MB)</x:String>
