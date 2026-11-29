@@ -30,6 +30,16 @@ public sealed class LegacyScheduledCleanupMigrationTests
         </Task>
         """;
 
+    [TestMethod]
+    public void 実COMの読み取りで存在しないフォルダーのタスクとフォルダー照会は失敗でなく無いと扱う()
+    {
+        // 読み取りだけ (GetFolder / GetTask)。作成・登録・削除は呼ばず、実機の状態を変えない。
+        using var store = new ComLegacyTaskStore();
+        var absent = @"\Lumin4ti-absent-" + Guid.NewGuid().ToString("N");
+        Assert.IsNull(store.FindTask(absent, "x"));
+        Assert.IsNull(store.IsFolderEmpty(absent));
+    }
+
     private sealed class FakeTask(FakeStore store, Queue<string> xmlReads) : ILegacyTask
     {
         public string ReadXml()

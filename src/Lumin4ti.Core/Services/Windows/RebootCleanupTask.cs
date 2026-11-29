@@ -43,8 +43,7 @@ internal sealed class RebootCleanupTask(string helperPath) : IRebootCleanupTask
             object? registered = null;
             try
             {
-                try { existing = ((dynamic)folder).GetTask(name); }
-                catch (COMException ex) when (IsMissing(ex)) { }
+                existing = GetTaskOrNull(folder, name);
                 if (existing is not null) ValidateTask(existing, sid);
                 var rawFolder = (ITaskFolderRaw)folder;
                 var result = rawFolder.RegisterTask(name, BuildXml(helperPath, expires, sid), (existing is null ? TaskCreate : TaskUpdate) | TaskDontAddPrincipalAce,
@@ -81,13 +80,13 @@ internal sealed class RebootCleanupTask(string helperPath) : IRebootCleanupTask
             }
             validate();
         }
-        catch (Exception error) when (error is COMException or SecurityException)
+        catch (Exception error) when (error is SecurityException || TaskSchedulerComErrors.IsComFailure(error))
         {
             // 既存タスクの更新後の起動可否は不明だが、旧 pending の経路を無条件には破棄しない。
             if (!updatingExisting)
             {
                 try { recoverCreated(); }
-                catch (Exception recovery) when (recovery is COMException or SecurityException)
+                catch (Exception recovery) when (recovery is SecurityException || TaskSchedulerComErrors.IsComFailure(recovery))
                 {
                     throw new SecurityException($"{error.Message} 未確認の登録タスクを回収できませんでした: {recovery.Message}", error);
                 }
@@ -102,8 +101,8 @@ internal sealed class RebootCleanupTask(string helperPath) : IRebootCleanupTask
         object? task = null;
         try
         {
-            try { task = ((dynamic)folder).GetTask(name); }
-            catch (COMException error) when (IsMissing(error)) { return; }
+            task = GetTaskOrNull(folder, name);
+            if (task is null) return;
             ValidateCreatedTask(task, sid, expires);
             ((dynamic)task).Enabled = false;
             // 無効化後にも同じ保護された定義を確認してから、今回の固定名だけを削除する。
@@ -116,7 +115,12 @@ internal sealed class RebootCleanupTask(string helperPath) : IRebootCleanupTask
     private void ValidateCreatedTask(object task, string sid, DateTimeOffset expires)
     {
         ValidateTask(task, sid);
-        var xml = XDocument.Parse((string)((dynamic)task).Xml);
+        XDocument xml;
+        try { xml = XDocument.Parse((string)((dynamic)task).Xml); }
+        catch (System.Xml.XmlException ex)
+        {
+            throw new SecurityException("今回登録した期限のタスクではないため回収しません。", ex);
+        }
         XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
         if (!DateTimeOffset.TryParse(xml.Root?.Element(ns + "Triggers")?.Element(ns + "BootTrigger")?.Element(ns + "EndBoundary")?.Value,
                 out var actualExpiry) || actualExpiry != expires)
@@ -141,8 +145,8 @@ internal sealed class RebootCleanupTask(string helperPath) : IRebootCleanupTask
             object? task = null;
             try
             {
-                try { task = ((dynamic)folder).GetTask(name); }
-                catch (COMException ex) when (IsMissing(ex)) { return; }
+                task = GetTaskOrNull(folder, name);
+                if (task is null) return;
                 ValidateTask(task, sid);
                 ((dynamic)folder).DeleteTask(name, 0);
             }
@@ -200,12 +204,8 @@ internal sealed class RebootCleanupTask(string helperPath) : IRebootCleanupTask
             service = Activator.CreateInstance(type)!;
             ((dynamic)service).Connect();
             root = ((dynamic)service).GetFolder(@"\");
-            try { folder = ((dynamic)service).GetFolder(Folder); }
-            catch (COMException ex) when (IsMissing(ex))
-            {
-                if (!create) return;
-                folder = ((dynamic)root).CreateFolder(Folder.TrimStart('\\'), SecurityDescriptor);
-            }
+            folder = OpenFolder(service, root, create);
+            if (folder is null) return;
             if (!IsProtectedDescriptor(((dynamic)folder).GetSecurityDescriptor(7)))
                 throw new SecurityException("予約タスク用フォルダーが Administrators / SYSTEM の保護下にありません。");
             action(folder);
@@ -284,7 +284,23 @@ internal sealed class RebootCleanupTask(string helperPath) : IRebootCleanupTask
         """;
     }
 
-    private static bool IsMissing(COMException ex) => ex.HResult is unchecked((int)0x80070002) or unchecked((int)0x80070003);
+    /// <summary>予約フォルダーを開き、無ければ create のときだけ保護 DACL 付きで作る。無くて作らないときは null。</summary>
+    internal static object? OpenFolder(object service, object root, bool create)
+    {
+        try { return ((dynamic)service).GetFolder(Folder); }
+        catch (Exception ex) when (TaskSchedulerComErrors.IsMissing(ex))
+        {
+            if (!create) return null;
+            return ((dynamic)root).CreateFolder(Folder.TrimStart('\\'), SecurityDescriptor);
+        }
+    }
+
+    /// <summary>タスクを取得し、存在しないときだけ null を返す。ほかの失敗はそのまま投げる。</summary>
+    internal static object? GetTaskOrNull(object folder, string name)
+    {
+        try { return ((dynamic)folder).GetTask(name); }
+        catch (Exception ex) when (TaskSchedulerComErrors.IsMissing(ex)) { return null; }
+    }
     private static void Release(object? value) { if (value is not null && Marshal.IsComObject(value)) Marshal.FinalReleaseComObject(value); }
 }
 

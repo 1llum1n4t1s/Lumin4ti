@@ -306,7 +306,7 @@ internal sealed class ComScheduledTaskCatalog : IScheduledTaskCatalog
                 Walk(child, depth + 1, listing, ct, ownsFolder: true);
             }
         }
-        catch (COMException)
+        catch (Exception ex) when (TaskSchedulerComErrors.IsComFailure(ex))
         {
             listing.Unreadable++;
         }
@@ -328,7 +328,7 @@ internal sealed class ComScheduledTaskCatalog : IScheduledTaskCatalog
             {
                 listing.Items.Add(new ComScheduledTaskItem(this, ((dynamic)tasks).Item(i)));
             }
-            catch (COMException)
+            catch (Exception ex) when (TaskSchedulerComErrors.IsComFailure(ex))
             {
                 listing.Unreadable++;
             }
@@ -345,7 +345,7 @@ internal sealed class ComScheduledTaskCatalog : IScheduledTaskCatalog
             {
                 child = ((dynamic)folders).Item(i);
             }
-            catch (COMException)
+            catch (Exception ex) when (TaskSchedulerComErrors.IsComFailure(ex))
             {
                 listing.Unreadable++;
             }

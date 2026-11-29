@@ -161,6 +161,80 @@ public sealed class RebootCleanupTaskTests
         Assert.AreEqual(0, folder.Deleted);
     }
 
+    [TestMethod]
+    [DataRow(unchecked((int)0x80070002))]
+    [DataRow(unchecked((int)0x80070003))]
+    public void 予約フォルダーが無いとき変換された例外でも作成の経路へ進み作らない指定ならnullを返す(int hresult)
+    {
+        var service = new FakeService(hresult);
+        var root = new FakeRoot();
+        Assert.IsNull(RebootCleanupTask.OpenFolder(service, root, create: false));
+        Assert.AreEqual(0, root.Created);
+        Assert.AreSame(root.Folder, RebootCleanupTask.OpenFolder(service, root, create: true));
+        Assert.AreEqual(1, root.Created);
+    }
+
+    [TestMethod]
+    public void 予約フォルダーの取得が拒否されたときは作成せず失敗を投げる()
+    {
+        var root = new FakeRoot();
+        Assert.ThrowsExactly<UnauthorizedAccessException>(() =>
+            RebootCleanupTask.OpenFolder(new FakeService(unchecked((int)0x80070005)), root, create: true));
+        Assert.AreEqual(0, root.Created);
+    }
+
+    [TestMethod]
+    public void タスクが無いとき取得はnullで回収は何もせず戻り拒否は失敗のまま投げる()
+    {
+        var expires = DateTimeOffset.UtcNow.AddDays(7);
+        var task = new FakeRegisteredTask(RebootCleanupTask.BuildXml(Helper, expires, Sid));
+        var folder = new FakeFolder(task) { Present = false };
+        var name = RebootCleanupTask.TaskName(Sid);
+        Assert.IsNull(RebootCleanupTask.GetTaskOrNull(folder, name));
+        new RebootCleanupTask(Helper).RecoverCreatedTask(folder, name, Sid, expires);
+        Assert.AreEqual(0, folder.Deleted);
+        Assert.IsTrue(task.Enabled);
+        folder.Failure = unchecked((int)0x80070005);
+        Assert.ThrowsExactly<UnauthorizedAccessException>(() => RebootCleanupTask.GetTaskOrNull(folder, name));
+    }
+
+    [TestMethod]
+    public void 実COMで存在しない予約フォルダーの例外は無いと判定される()
+    {
+        object? service = null;
+        try
+        {
+            service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", throwOnError: true)!)!;
+            ((dynamic)service).Connect();
+            // 読み取りだけ。CreateFolder / RegisterTask / DeleteTask は呼ばない。
+            var error = Assert.Throws<Exception>(() => (object)((dynamic)service).GetFolder(@"\Lumin4ti-absent-" + Guid.NewGuid().ToString("N")));
+            Assert.IsTrue(TaskSchedulerComErrors.IsMissing(error), error.GetType().FullName + " 0x" + error.HResult.ToString("X8"));
+        }
+        finally { Release(service); }
+    }
+
+    public sealed class FakeService(int hresult)
+    {
+        public object GetFolder(string path)
+        {
+            Assert.AreEqual(RebootCleanupTask.Folder, path);
+            throw Marshal.GetExceptionForHR(hresult)!;
+        }
+    }
+
+    public sealed class FakeRoot
+    {
+        public object Folder { get; } = new();
+        public int Created { get; private set; }
+        public object CreateFolder(string path, string security)
+        {
+            Assert.AreEqual(RebootCleanupTask.Folder.TrimStart('\\'), path);
+            Assert.AreEqual(RebootCleanupTask.SecurityDescriptor, security);
+            Created++;
+            return Folder;
+        }
+    }
+
     public sealed class FakeFolder(FakeRegisteredTask task)
     {
         public bool Present { get; set; } = true;
@@ -168,8 +242,11 @@ public sealed class RebootCleanupTaskTests
         public object GetTask(string name)
         {
             Assert.AreEqual(RebootCleanupTask.TaskName(Sid), name);
-            return Present ? task : throw new COMException("not found", unchecked((int)0x80070002));
+            // dynamic 経由の実 COM と同じく、HRESULT を変換した例外 (FileNotFoundException) を投げる。
+            if (Failure is int hr) throw Marshal.GetExceptionForHR(hr)!;
+            return Present ? task : throw Marshal.GetExceptionForHR(unchecked((int)0x80070002))!;
         }
+        public int? Failure { get; set; }
         public void DeleteTask(string name, int flags)
         {
             Assert.AreEqual(RebootCleanupTask.TaskName(Sid), name);

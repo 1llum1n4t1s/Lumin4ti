@@ -367,7 +367,7 @@ internal sealed class ComLegacyTaskStore : ILegacyTaskStore
             folder = null;
             return result;
         }
-        catch (COMException ex) when (IsMissing(ex))
+        catch (Exception ex) when (TaskSchedulerComErrors.IsMissing(ex))
         {
             return null;
         }
@@ -410,14 +410,11 @@ internal sealed class ComLegacyTaskStore : ILegacyTaskStore
         {
             return ((dynamic)Root).GetFolder(folderPath);
         }
-        catch (COMException ex) when (IsMissing(ex))
+        catch (Exception ex) when (TaskSchedulerComErrors.IsMissing(ex))
         {
             return null;
         }
     }
-
-    private static bool IsMissing(COMException ex) =>
-        ex.HResult is unchecked((int)0x80070002) or unchecked((int)0x80070003);
 
     internal static void Release(object? value)
     {
