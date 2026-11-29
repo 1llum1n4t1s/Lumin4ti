@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Lumin4ti.Core.Interfaces;
 using Lumin4ti.Core.Models;
 
@@ -81,16 +82,15 @@ public sealed class LanguageCapabilityService(ICommandExecutor executor, IUserLa
             return AllUnavailable(CleanupMessage.Of("LanguageSettingsUnreadable", incomplete), userSettingsUnreadable: true);
         }
 
-        var query = await executor.RunAsync(
-            "dism.exe",
-            "/Online /Get-Capabilities /English",
-            ct,
-            progress,
-            QueryTimeout).ConfigureAwait(false);
+        const string queryArguments = "/Online /Get-Capabilities /English";
+        var started = Stopwatch.GetTimestamp();
+        var query = await ComponentStore.RunDismAsync(executor, queryArguments, progress, QueryTimeout, ct).ConfigureAwait(false);
         var installed = ParseInstalledIdentities(query);
+        var unavailable = installed is null ? CleanupMessage.Of("LanguageListUnavailable", query.ExitCode) : null;
+        ComponentStore.LogDismFinished(queryArguments, query, Stopwatch.GetElapsedTime(started), installed is not null, false, unavailable);
         if (installed is null)
         {
-            return AllUnavailable(CleanupMessage.Of("LanguageListUnavailable", query.ExitCode));
+            return AllUnavailable(unavailable!);
         }
 
         var used = UsedTags(snapshot);
@@ -115,13 +115,12 @@ public sealed class LanguageCapabilityService(ICommandExecutor executor, IUserLa
             return new(false, false, CleanupMessage.Of("LanguageNotRemovable", tag, state.Detail));
         }
 
-        var result = await executor.RunAsync(
-            "dism.exe",
-            $"/Online /Remove-Capability /CapabilityName:{state.Identity} /English",
-            ct,
-            progress,
-            RemoveTimeout).ConfigureAwait(false);
-        return ComponentStore.InterpretOperation(result, CleanupMessage.Of("LanguageRemoval", tag));
+        var arguments = $"/Online /Remove-Capability /CapabilityName:{state.Identity} /English";
+        var started = Stopwatch.GetTimestamp();
+        var result = await ComponentStore.RunDismAsync(executor, arguments, progress, RemoveTimeout, ct).ConfigureAwait(false);
+        var operation = ComponentStore.InterpretOperation(result, CleanupMessage.Of("LanguageRemoval", tag));
+        ComponentStore.LogDismFinished(arguments, result, Stopwatch.GetElapsedTime(started), operation);
+        return operation;
     }
 
     /// <summary>生の言語タグを削除対象の言語へ対応付ける。対象外なら null。</summary>

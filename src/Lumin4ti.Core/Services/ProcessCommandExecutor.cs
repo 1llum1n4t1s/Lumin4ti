@@ -184,13 +184,41 @@ public class ProcessCommandExecutor : ICommandExecutor
             using var timer = new PeriodicTimer(HeartbeatInterval);
             while (await timer.WaitForNextTickAsync(ct).ConfigureAwait(false))
             {
-                progress.Report($"実行中... ({Stopwatch.GetElapsedTime(started).TotalMinutes:F0} 分経過)");
+                progress.Report(FormatHeartbeat(Stopwatch.GetElapsedTime(started)));
             }
         }
         catch (OperationCanceledException)
         {
             // プロセス終了に追随して止まるだけなので通知は不要。
         }
+    }
+
+    /// <summary>経過時間の通知の書式。{0} は経過分 (整数)。</summary>
+    private const string HeartbeatTemplate = "実行中... ({0} 分経過)";
+
+    /// <summary>経過時間の通知行を組み立てる。</summary>
+    public static string FormatHeartbeat(TimeSpan elapsed) =>
+        string.Format(CultureInfo.InvariantCulture, HeartbeatTemplate, elapsed.TotalMinutes.ToString("F0", CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// <paramref name="line"/> が <see cref="FormatHeartbeat"/> の作った行か。
+    /// 書式の前後の固定部と、間の数字だけで見分ける (文言の言語には依存しない)。
+    /// </summary>
+    public static bool IsHeartbeatLine(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        var split = HeartbeatTemplate.IndexOf("{0}", StringComparison.Ordinal);
+        var prefix = HeartbeatTemplate[..split];
+        var suffix = HeartbeatTemplate[(split + 3)..];
+        var text = line.Trim();
+        if (text.Length <= prefix.Length + suffix.Length
+            || !text.StartsWith(prefix, StringComparison.Ordinal)
+            || !text.EndsWith(suffix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return text[prefix.Length..^suffix.Length].All(char.IsAsciiDigit);
     }
 
     /// <summary>

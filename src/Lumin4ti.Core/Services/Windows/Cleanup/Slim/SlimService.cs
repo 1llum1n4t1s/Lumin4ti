@@ -142,7 +142,16 @@ public sealed class SlimService
             foreach (var id in SampleSets.Keys) ScanSamples(Of(id), payloads, ct);
         }, ct).ConfigureAwait(false);
 
+        LoggerBootstrap.Log.Info($"slim 走査: {string.Join(", ", items.Select(DescribeScanItem))}");
         return new SlimScanResult(generation, items, payloads) { CompletedAtUtc = DateTime.UtcNow };
+    }
+
+    private static string DescribeScanItem(SlimScanItem item)
+    {
+        var size = item.Bytes is { } bytes
+            ? string.Create(CultureInfo.InvariantCulture, $" {(item.BytesIsEstimate ? "~" : string.Empty)}{bytes}B")
+            : string.Empty;
+        return $"{item.Definition.Id}={item.Status}{size}";
     }
 
     /// <summary>
@@ -155,23 +164,36 @@ public sealed class SlimService
         ArgumentNullException.ThrowIfNull(request);
         if (request.Scan.Generation != Interlocked.Read(ref _generation))
         {
+            LoggerBootstrap.Log.Info("slim 実行: 走査結果が古いため実行しません");
             return new([], null, CleanupMessage.Of("SlimStale"), false);
         }
 
         var results = new Dictionary<SlimItemId, SlimItemResult>();
         var runnable = SelectRunnable(request, results);
+        var selected = string.Join(", ", request.Items);
         if (runnable.Count == 0)
         {
+            LoggerBootstrap.Log.Info(results.Count == 0
+                ? "slim 実行: 項目が選ばれていないため実行しません"
+                : $"slim 実行: 選択 [{selected}] に実行できる項目がありません");
+            foreach (var result in results.Values) LogItemResult(result);
             return Finish(results, null, false, results.Count == 0 ? CleanupMessage.Of("SlimNothingSelected") : null);
         }
 
         // 実行を始める時点で走査結果を失効させ、同じ結果での再実行を防ぐ。
         Invalidate();
 
+        var needsRestorePoint = request.CreateRestorePoint && runnable.Any(id => DefinitionOf(id).NeedsRestorePoint);
+        LoggerBootstrap.Log.Info(
+            $"slim 実行: 選択 [{selected}] 実行 [{string.Join(", ", runnable)}] 復元ポイント {(needsRestorePoint ? "作成する" : "作成しない")}");
+        foreach (var result in results.Values) LogItemResult(result);
+
         RestorePointResult? restorePoint = null;
-        if (request.CreateRestorePoint && runnable.Any(id => DefinitionOf(id).NeedsRestorePoint))
+        if (needsRestorePoint)
         {
             (restorePoint, var proceed) = await EnsureRestorePointAsync(request, progress, ct).ConfigureAwait(false);
+            LoggerBootstrap.Log.Info(
+                $"slim 復元ポイント: {restorePoint.Outcome} {(proceed ? "続行" : "中止")} {CleanupMessage.ToJapanese(restorePoint.Message)}");
             if (!proceed)
             {
                 var cancelled = restorePoint.Outcome == RestorePointOutcome.Cancelled;
@@ -180,6 +202,7 @@ public sealed class SlimService
                     results[id] = Skipped(id, cancelled
                         ? CleanupMessage.Of("SlimCanceledNotRun")
                         : CleanupMessage.Of("SlimRestorePointUnavailable", restorePoint.Message));
+                    LogItemResult(results[id]);
                 }
 
                 return Finish(results, restorePoint, false, null);
@@ -451,37 +474,76 @@ public sealed class SlimService
         var reboot = false;
         var stopped = false;
         var rollbackRan = false;
-        foreach (var id in runnable)
+        for (var index = 0; index < runnable.Count; index++)
         {
+            var id = runnable[index];
             if (stopped || ct.IsCancellationRequested)
             {
                 results[id] = Skipped(id, CleanupMessage.Of("SlimCanceledNotRun"));
+                LogItemResult(results[id]);
                 stopped = true;
                 continue;
             }
 
             try
             {
+                NotifyItemStarted(request, index, runnable.Count, id);
                 var (result, needsReboot) = id == SlimItemId.UpdateBackup && rollbackRan
                     ? (CoveredByRollback(results[SlimItemId.UpdateRollback]), false)
                     : await ExecuteItemAsync(request, id, progress, ct).ConfigureAwait(false);
                 results[id] = result;
+                LogItemResult(result);
                 reboot |= needsReboot;
                 rollbackRan |= id == SlimItemId.UpdateRollback;
             }
             catch (OperationCanceledException)
             {
                 results[id] = new(id, SlimItemStatus.Cancelled, 0, 0, CleanupMessage.Of("SlimCanceledPartial"));
+                LogItemResult(results[id]);
                 stopped = true;
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                LoggerBootstrap.Log.Error($"slim {id}: {ex.Message}");
+                LoggerBootstrap.Log.Error($"slim {id}: 例外で失敗しました ({ex.GetType().Name})", ex);
                 results[id] = new(id, SlimItemStatus.Failed, 0, 0, CleanupMessage.Of("SlimFailed", ex.Message));
+                LogItemResult(results[id]);
             }
         }
 
         return reboot;
+    }
+
+    /// <summary>項目開始の通知。通知側の例外で項目の実行を止めないよう、記録だけして続ける。</summary>
+    private static void NotifyItemStarted(SlimRunRequest request, int index, int total, SlimItemId id)
+    {
+        try
+        {
+            request.OnItemStarted?.Invoke(index, total, id);
+        }
+        catch (Exception ex)
+        {
+            LoggerBootstrap.Log.Warn($"slim {id}: 項目開始の通知で例外が出ましたが、実行は続けます ({ex.GetType().Name})");
+        }
+    }
+
+    /// <summary>項目 1 件の結果を記録する。成功・未実行は Info、一部・取消は Warn、失敗は Error。</summary>
+    private static void LogItemResult(SlimItemResult result)
+    {
+        var line = string.Create(
+            CultureInfo.InvariantCulture,
+            $"slim {result.Id}: {result.Status} files={result.Files} freed={result.FreedBytes} {CleanupMessage.ToJapanese(result.Message)}");
+        switch (result.Status)
+        {
+            case SlimItemStatus.Failed:
+                LoggerBootstrap.Log.Error(line);
+                break;
+            case SlimItemStatus.Partial or SlimItemStatus.Cancelled:
+                LoggerBootstrap.Log.Warn(line);
+                break;
+            default:
+                LoggerBootstrap.Log.Info(line);
+                break;
+        }
     }
 
     private async Task<(SlimItemResult Result, bool RebootRequired)> ExecuteItemAsync(SlimRunRequest request, SlimItemId id, IProgress<string>? progress, CancellationToken ct)

@@ -48,11 +48,15 @@ public sealed class SlimViewModelTests
 
         public Action<string>? OnCall { get; set; }
 
+        /// <summary>実行中の出力 (DISM の進捗バーなど) を通知先へ送る。</summary>
+        public Action<string, IProgress<string>?>? OnOutput { get; set; }
+
         public Task<CommandExecutionResult> RunAsync(string fileName, string arguments, CancellationToken ct = default, IProgress<string>? onOutputLine = null, TimeSpan? timeout = null)
         {
             ct.ThrowIfCancellationRequested();
             Calls.Add($"{fileName} {arguments}");
             OnCall?.Invoke(arguments);
+            OnOutput?.Invoke(arguments, onOutputLine);
             var output = arguments.Contains("AnalyzeComponentStore", StringComparison.Ordinal) ? AnalysisOutput : "The operation completed successfully.";
             var ok = !arguments.Contains("Get-Capabilities", StringComparison.Ordinal);
             return Task.FromResult(new CommandExecutionResult(ok, "dism", ok ? 0 : 1, output, string.Empty));
@@ -181,6 +185,75 @@ public sealed class SlimViewModelTests
         help.IsSelected = true;
         Assert.IsFalse(help.IsSelected);
         Assert.IsTrue(help.HasReason);
+    }
+
+    [TestMethod]
+    public async Task Scan_RepeatedDismBars_ShowPercentOnce_AndKeepStepLine()
+    {
+        var f = new Fixture(_root);
+        string? shown = null;
+        f.Executor.OnOutput = (args, progress) =>
+        {
+            if (!args.Contains("AnalyzeComponentStore", StringComparison.Ordinal) || progress is null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < 20; i++)
+            {
+                progress.Report("[===========================97.6%======================== ]");
+            }
+
+            // 通知は別スレッドへ渡り、描画は間引かれるため、最後の更新が反映されるまで待つ。
+            var deadline = DateTime.UtcNow.AddSeconds(5);
+            while (DateTime.UtcNow < deadline && !f.ViewModel.ProgressDisplayText.Contains("97.6%", StringComparison.Ordinal))
+            {
+                Thread.Sleep(20);
+            }
+
+            shown = f.ViewModel.ProgressDisplayText;
+        };
+
+        await f.ScanAsync();
+
+        Assert.IsNotNull(shown);
+        StringAssert.Contains(shown, "97.6%");
+        StringAssert.Contains(shown, "コンポーネントストアを解析しています");
+        Assert.IsFalse(shown.Contains("[===", StringComparison.Ordinal), shown);
+        Assert.AreEqual(1, shown.Split("97.6%").Length - 1, shown);
+    }
+
+    [TestMethod]
+    public async Task Run_LabelAdvancesPerItem()
+    {
+        var f = new Fixture(_root);
+        await f.ScanAsync();
+        f.Row(SlimItemId.UpdateRollback).IsSelected = true;
+        f.Row(SlimItemId.UpdateBackup).IsSelected = true;
+        f.ViewModel.RequestRunCommand.Execute(null);
+        f.ViewModel.Acknowledged = true;
+        f.ViewModel.CreateRestorePoint = false;
+        var labels = new List<string>();
+        f.ViewModel.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(SlimViewModel.Label) && f.ViewModel.Label.Length > 0)
+            {
+                lock (labels)
+                {
+                    labels.Add(f.ViewModel.Label);
+                }
+            }
+        };
+
+        await f.ViewModel.ConfirmRunCommand.ExecuteAsync(null);
+
+        var rollback = f.Row(SlimItemId.UpdateRollback).Name;
+        var backup = f.Row(SlimItemId.UpdateBackup).Name;
+        var first = labels.FindIndex(l => l.Contains("1 / 2", StringComparison.Ordinal));
+        var second = labels.FindIndex(l => l.Contains("2 / 2", StringComparison.Ordinal));
+        Assert.IsTrue(first >= 0 && second > first, string.Join(" | ", labels));
+        StringAssert.EndsWith(labels[first], rollback);
+        StringAssert.EndsWith(labels[second], backup, "ロールバックの後で飛ばすバックアップも 1 件として数える");
     }
 
     [TestMethod]

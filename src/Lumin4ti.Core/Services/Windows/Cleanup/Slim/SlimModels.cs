@@ -169,12 +169,17 @@ public enum RestorePointDecision
 /// <param name="CreateRestorePoint">対象項目の前に復元ポイントを作る (既定オン)。</param>
 /// <param name="ConfirmedIrreversible">元に戻せない項目 (更新のロールバック) の二段階確認を済ませた。</param>
 /// <param name="OnRestorePointUnavailable">復元ポイントを利用できないときの判断を聞く。null なら中止する。</param>
+/// <param name="OnItemStarted">
+/// 各項目の実行の直前に、同じスレッドで呼ぶ (引数は 0 始まりの番号・実行する項目の総数・項目)。
+/// ロールバックの後で飛ばすバックアップも 1 件として数える。
+/// </param>
 public sealed record SlimRunRequest(
     SlimScanResult Scan,
     IReadOnlyCollection<SlimItemId> Items,
     bool CreateRestorePoint = true,
     bool ConfirmedIrreversible = false,
-    Func<RestorePointResult, CancellationToken, Task<RestorePointDecision>>? OnRestorePointUnavailable = null);
+    Func<RestorePointResult, CancellationToken, Task<RestorePointDecision>>? OnRestorePointUnavailable = null,
+    Action<int, int, SlimItemId>? OnItemStarted = null);
 
 /// <summary>実行した項目の結果区分。<see cref="Succeeded"/> 以外を成功として表示しない。</summary>
 public enum SlimItemStatus

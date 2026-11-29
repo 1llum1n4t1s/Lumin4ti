@@ -6,6 +6,8 @@
 
 ログ保存先・旧ログ移行を変更したら `LegacyLogMigrationTests` を通し、[DESIGN.md の状態と永続化](../design/data-model.md#状態と永続化) にある既知ログ限定・リンク非追従・失敗時保持の境界を維持する。
 
+画面の進捗欄は `ProgressLineBuffer` を通す。DISM の進捗バーは行として積まずに現在の割合 1 か所へ、`ProcessCommandExecutor.FormatHeartbeat` の経過時間は最新の 1 行へまとめて末尾に出し、直前と同じ行は捨てる（判定は `ProgressLineBufferTests`）。ログと出力の全文を使う判定には影響させない。
+
 デバッグ画面・追加ログ出力・進捗オーバーレイを変更したら、`DebuggerIntegrationTests`、`LoggerProviderAttachmentTests`、`MaintenanceOperationCoordinatorTests` の該当検証を通す。デバッグ画面の初期化範囲とログ転送の境界は [DESIGN.md](../design/architecture.md#主要コンポーネント) を維持し、実画面は [WORKFLOWS.md のプレビュー手順](../../scripts/verification/WORKFLOWS.md#再現) で背面操作禁止・中断後の待機・ファイルログとの併存を確認する。
 
 ## winget によるアプリ更新

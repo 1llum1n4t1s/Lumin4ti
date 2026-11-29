@@ -323,17 +323,14 @@ public partial class CommandCategoryViewModel : ObservableObject
             try
             {
                 // 実行中のライブ出力: 直近 8 行を保持して表示する (Progress<T> は UI スレッドへ marshal される)。
+                // DISM の進捗バーは積まずに割合へ、経過時間は最新の 1 行へまとめる (ProgressLineBuffer)。
                 // DISM / winget は \r ごとに進捗行を書き換えるため通知が高頻度になる。
                 // 人間の知覚上ほぼ等価な間隔でまとめ、UI スレッドの再描画を抑える。
-                var recentLines = new Queue<string>(capacity: 9);
+                var recentLines = new ProgressLineBuffer(capacity: 8);
                 var lastRendered = Stopwatch.GetTimestamp() - Stopwatch.Frequency;
                 var progress = new Progress<string>(line =>
                 {
-                    recentLines.Enqueue(line);
-                    while (recentLines.Count > 8)
-                    {
-                        recentLines.Dequeue();
-                    }
+                    recentLines.Add(line);
 
                     if (Stopwatch.GetElapsedTime(lastRendered) < ProgressRenderInterval)
                     {
@@ -341,7 +338,7 @@ public partial class CommandCategoryViewModel : ObservableObject
                     }
 
                     lastRendered = Stopwatch.GetTimestamp();
-                    item.ProgressText = string.Join(Environment.NewLine, recentLines);
+                    item.ProgressText = recentLines.Render();
                 });
 
                 result = await execute(progress, activeOperation.Token);

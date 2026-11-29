@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -30,7 +31,14 @@ internal interface ISlimRestorePointPrompt
 /// </summary>
 public sealed partial class SlimViewModel : CleanupOperationViewModel
 {
+    /// <summary>進捗の再描画の最短間隔 (<see cref="CommandCategoryViewModel"/> と同じ)。</summary>
+    private static readonly TimeSpan ProgressRenderInterval = TimeSpan.FromMilliseconds(120);
+
     private readonly Action _refreshState;
+    private readonly ProgressLineBuffer _progressLines = new(capacity: 5);
+    private SynchronizationContext? _progressContext;
+    private long _lastRendered;
+    private int _renderPending;
     private SlimScanResult? _scan;
     private CancellationTokenSource? _cancelSource;
     private Func<string> _status;
@@ -293,12 +301,15 @@ public sealed partial class SlimViewModel : CleanupOperationViewModel
         }
 
         var selected = SelectedRows();
+        var names = selected.ToDictionary(row => row.Definition.Id, row => row.Name);
+        var context = SynchronizationContext.Current;
         var request = new SlimRunRequest(
             scan,
             [.. selected.Select(row => row.Definition.Id)],
             CreateRestorePoint,
             ConfirmedIrreversible: RequiresAcknowledgement && Acknowledged,
-            OnRestorePointUnavailable: DecideRestorePointAsync);
+            OnRestorePointUnavailable: DecideRestorePointAsync,
+            OnItemStarted: (index, total, id) => PostTo(context, () => ShowRunningItem(index, total, names.GetValueOrDefault(id, id.ToString()))));
         IsConfirming = false;
         ClearOutcome();
 
@@ -512,7 +523,11 @@ public sealed partial class SlimViewModel : CleanupOperationViewModel
         using var source = CancellationTokenSource.CreateLinkedTokenSource(operation.Token);
         _cancelSource = source;
         Label = label;
-        ProgressText = initialProgress;
+        _progressContext = SynchronizationContext.Current;
+        _progressLines.Reset();
+        _progressLines.Add(initialProgress);
+        Interlocked.Exchange(ref _lastRendered, Stopwatch.GetTimestamp());
+        ProgressText = _progressLines.Render();
         CanCancel = true;
         IsRunning = true;
         try
@@ -538,6 +553,10 @@ public sealed partial class SlimViewModel : CleanupOperationViewModel
         }
     }
 
+    /// <summary>
+    /// 進捗行を取り込み、間引いて描画する。DISM は <c>\r</c> ごとに進捗バーを書き直すため通知が高頻度になる。
+    /// 間引いた更新は間隔の後に 1 回描き直し、最後の更新を必ず反映する。
+    /// </summary>
     private void AppendProgress(string line)
     {
         if (!IsRunning)
@@ -545,8 +564,47 @@ public sealed partial class SlimViewModel : CleanupOperationViewModel
             return;
         }
 
-        var lines = (ProgressText + Environment.NewLine + line.Trim())
-            .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
-        ProgressText = string.Join(Environment.NewLine, lines.TakeLast(5));
+        _progressLines.Add(line.Trim());
+        if (Stopwatch.GetElapsedTime(Interlocked.Read(ref _lastRendered)) >= ProgressRenderInterval)
+        {
+            RenderProgress();
+        }
+        else if (Interlocked.Exchange(ref _renderPending, 1) == 0)
+        {
+            var context = _progressContext;
+            _ = Task.Delay(ProgressRenderInterval).ContinueWith(
+                _ => PostTo(context, () =>
+                {
+                    Interlocked.Exchange(ref _renderPending, 0);
+                    RenderProgress();
+                }),
+                TaskScheduler.Default);
+        }
+    }
+
+    /// <summary>実行中の文言を「番号 / 全数: 現在の項目名」へ書き換える (<paramref name="index"/> は 0 始まり)。</summary>
+    private void ShowRunningItem(int index, int total, string name)
+    {
+        if (IsRunning)
+        {
+            Label = CleanupText.Get("Cleanup.Slim.Ui.Running", index + 1, total, name);
+        }
+    }
+
+    private void RenderProgress()
+    {
+        if (!IsRunning)
+        {
+            return;
+        }
+
+        Interlocked.Exchange(ref _lastRendered, Stopwatch.GetTimestamp());
+        ProgressText = _progressLines.Render();
+    }
+
+    private static void PostTo(SynchronizationContext? context, Action action)
+    {
+        if (context is null) action();
+        else context.Post(_ => action(), null);
     }
 }
