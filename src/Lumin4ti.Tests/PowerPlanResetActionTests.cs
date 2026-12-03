@@ -68,14 +68,51 @@ public sealed class PowerPlanResetActionTests
         var result = await new PowerPlanResetAction(executor, overlay).ExecuteAsync();
 
         Assert.AreEqual(MaintenanceActionStatus.Success, result.Status);
-        Assert.AreEqual(2, executor.Calls.Count);
-        Assert.AreEqual("powercfg.exe", executor.Calls[0].FileName);
-        Assert.AreEqual("-restoredefaultschemes", executor.Calls[0].Arguments);
-        Assert.AreEqual("powercfg.exe", executor.Calls[1].FileName);
-        Assert.AreEqual("/setactive 381b4222-f694-41f0-9685-ff5bb260df2e", executor.Calls[1].Arguments);
+        Assert.IsTrue(executor.Calls.All(c => c.FileName == "powercfg.exe"));
+        CollectionAssert.AreEqual(
+            new[]
+            {
+                "-restoredefaultschemes",
+                "/setactive 381b4222-f694-41f0-9685-ff5bb260df2e",
+                "/change monitor-timeout-ac 120",
+                "/change standby-timeout-ac 0",
+                "/change monitor-timeout-dc 15",
+                "/change standby-timeout-dc 30",
+            },
+            executor.Calls.Select(c => c.Arguments).ToArray());
         CollectionAssert.AreEqual(
             new[] { Guid.Parse("ded574b5-45a0-4f42-8737-46345c09c238") }, overlay.SetCalls);
         StringAssert.Contains(result.Detail, "最適なパフォーマンス");
+        StringAssert.Contains(result.Detail, "画面オフとスリープの時間を設定しました");
+    }
+
+    [TestMethod]
+    public async Task タイムアウトの設定が一部失敗したら全項目を試して失敗項目付きで部分成功を返す()
+    {
+        var executor = new FakeExecutor(args => !args.StartsWith("/change standby-timeout-ac", StringComparison.Ordinal));
+        var overlay = new FakeOverlay();
+
+        var result = await new PowerPlanResetAction(executor, overlay).ExecuteAsync();
+
+        Assert.AreEqual(MaintenanceActionStatus.Partial, result.Status);
+        Assert.AreEqual(6, executor.Calls.Count);
+        Assert.IsTrue(executor.Calls.Skip(2).All(c => !c.Token.CanBeCanceled));
+        StringAssert.Contains(result.Detail, "電源接続時のスリープ なし");
+        StringAssert.Contains(result.Detail, "DENIED");
+        Assert.AreEqual(1, overlay.SetCalls.Count);
+    }
+
+    [TestMethod]
+    public async Task タイムアウトの設定が失敗し電源モードも失敗すれば両方を詳細に残す()
+    {
+        var executor = new FakeExecutor(args => !args.StartsWith("/change monitor-timeout-dc", StringComparison.Ordinal));
+        var overlay = new FakeOverlay { SetResult = 87 };
+
+        var result = await new PowerPlanResetAction(executor, overlay).ExecuteAsync();
+
+        Assert.AreEqual(MaintenanceActionStatus.Partial, result.Status);
+        StringAssert.Contains(result.Detail, "バッテリー時の画面オフ 15 分");
+        StringAssert.Contains(result.Detail, "電源モードの設定に失敗");
     }
 
     [TestMethod]
@@ -200,8 +237,8 @@ public sealed class PowerPlanResetActionTests
         var result = await new PowerPlanResetAction(executor, overlay).ExecuteAsync(cts.Token);
 
         Assert.AreEqual(MaintenanceActionStatus.Success, result.Status);
-        Assert.AreEqual(2, executor.Calls.Count);
-        Assert.IsFalse(executor.Calls[1].Token.CanBeCanceled);
+        Assert.AreEqual(6, executor.Calls.Count);
+        Assert.IsTrue(executor.Calls.Skip(1).All(c => !c.Token.CanBeCanceled));
         Assert.AreEqual(1, overlay.SetCalls.Count);
     }
 

@@ -36,6 +36,7 @@ public sealed class PowerPlanResetAction : IMaintenanceAction
 
     public string Description =>
         "電源プランを Windows 既定へリセットし、バランスを有効にします。続けて Windows 11 の電源モードを最適なパフォーマンスにします (ノート PC ではバッテリー消費が増えます)。" +
+        "最後に画面オフとスリープの時間を、電源接続時は画面オフ 120 分・スリープなし、バッテリー時は画面オフ 15 分・スリープ 30 分に設定します。" +
         "自分で作ったカスタム電源プランは削除され、" +
         "ノート PC のメーカー設定を含む個別の電源設定も既定に戻ります。実行のたびにリセットされ、元に戻すことはできません。" +
         "カスタム電源プランを使っている場合は実行しないでください。";
@@ -67,13 +68,57 @@ public sealed class PowerPlanResetAction : IMaintenanceAction
         if (activate.Success)
         {
             LoggerBootstrap.Log.Info($"{Id}: 既定の電源プランへリセットし、バランスを有効化");
-            return ApplyBalancedOverlay();
+            var timeoutFailures = await ApplyTimeoutsAsync();
+            return MergeTimeouts(ApplyBalancedOverlay(), timeoutFailures);
         }
 
         var activateReason = CommandFailureDiagnostic.Format(activate);
         LoggerBootstrap.Log.Error($"{Id}: powercfg /setactive: {activateReason}");
         return MaintenanceActionResult.Partial(
             $"  - 電源プランは既定へリセットしましたが、バランスの有効化に失敗しました: {activateReason}");
+    }
+
+    /// <summary>リセット後に明示する画面オフ・スリープの時間 (分)。powercfg /change の設定名と値。</summary>
+    internal static readonly (string Setting, int Minutes, string Label)[] Timeouts =
+    [
+        ("monitor-timeout-ac", 120, "電源接続時の画面オフ 120 分"),
+        ("standby-timeout-ac", 0, "電源接続時のスリープ なし"),
+        ("monitor-timeout-dc", 15, "バッテリー時の画面オフ 15 分"),
+        ("standby-timeout-dc", 30, "バッテリー時のスリープ 30 分"),
+    ];
+
+    /// <summary>リセット成功後のため取消は受け付けず、4 項目すべてを試す。失敗した項目の説明を返す。</summary>
+    private async Task<List<string>> ApplyTimeoutsAsync()
+    {
+        var failures = new List<string>();
+        foreach (var (setting, minutes, label) in Timeouts)
+        {
+            var result = await executor.RunAsync("powercfg.exe", $"/change {setting} {minutes}", CancellationToken.None);
+            if (result.Success)
+            {
+                continue;
+            }
+
+            var reason = CommandFailureDiagnostic.Format(result);
+            LoggerBootstrap.Log.Error($"{Id}: powercfg /change {setting}: {reason}");
+            failures.Add($"{label}の設定に失敗しました: {reason}");
+        }
+
+        return failures;
+    }
+
+    private static MaintenanceActionResult MergeTimeouts(MaintenanceActionResult overlayResult, List<string> failures)
+    {
+        const string timeoutsDone = "  - 画面オフとスリープの時間を設定しました (電源接続時: 画面オフ 120 分・スリープなし、バッテリー時: 画面オフ 15 分・スリープ 30 分)";
+        if (failures.Count == 0)
+        {
+            return overlayResult with { Detail = $"{overlayResult.Detail}{Environment.NewLine}{timeoutsDone}" };
+        }
+
+        var lines = failures.Select(f => $"  - {f}");
+        var detail = $"{overlayResult.Detail}{Environment.NewLine}{string.Join(Environment.NewLine, lines)}";
+        var status = overlayResult.Status == MaintenanceActionStatus.Success ? MaintenanceActionStatus.Partial : overlayResult.Status;
+        return overlayResult with { Status = status, Detail = detail };
     }
 
     /// <summary>
