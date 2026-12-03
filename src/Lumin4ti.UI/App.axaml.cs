@@ -75,9 +75,6 @@ public partial class App : Application
             {
                 DataContext = Services.GetRequiredService<MainWindowViewModel>(),
             };
-#if DEBUG
-            desktop.MainWindow.Opened += (_, _) => Services.GetRequiredService<DebuggerService>().Show();
-#endif
             desktop.Exit += (_, _) =>
             {
                 try

@@ -19,6 +19,7 @@ ONはBCDとレジストリ3値の無効化、OFFはその明示設定の削除�
 - 対象: 既定へ戻せて、特定のハード・症状に依らず、保護を下げず、好みやプライバシーの選択でもなく、副作用が小さいトグル。現在はメモリ圧縮（ON）、アプリ起動プリフェッチ（OFF）、ページ結合（ON）、Edgeバックグラウンド無効化、電力スロットリング無効化、スタートアップ遅延解除、最後に電源プランのリセット。除外（VBS/HVCI、好み・プライバシー系、ハード依存、UWP一括、ハイバネーション、事前起動、メニュー遅延など）は`MaintenanceActionCatalogTests`で検査する。
 - 動作: トグルは`GetStateAsync`で目標と同じならスキップし、違うものだけ`SetStateAsync`する。Actionは毎回実行する。判定不能はスキップするが成功に数えず、失敗・一部適用・判定不能があれば`Partial`、全件不成立は`Failed`。キャンセルは項目間で止める。各トグルのOFF契約をそのまま使うため、永続バックアップ・一括の元に戻す・復元ポイントは持たない。
 - `PowerPlanResetAction`: `powercfg -restoredefaultschemes`後にバランスを`/setactive`する。カスタムプランと個別設定が消えることを説明文に明記する。リセット失敗は`Failed`、`/setactive`失敗は`Partial`。リセット成功後は取消が来ても`/setactive`まで完了させる。
+- 電源モード（Windows 11 の電源スライダーのオーバーレイ）: `/setactive`成功後に、`IPowerOverlayScheme`（本番は`PowrprofOverlayScheme`）で`powrprof.dll`の`PowerSetActiveOverlayScheme`を呼んで「最適なパフォーマンス」（`ded574b5-45a0-4f42-8737-46345c09c238`）にし、`PowerGetEffectiveOverlayScheme`で実効値を読み戻して確かめる（ノートPCではバッテリー消費が増えるため説明文に明記）。非公開APIを使う理由は、`powercfg`に電源モードを切り替える手段が無いため（実機で`/setactiveoverlay`・`/overlaysetactive`は無効なパラメーターになる）。GUIDの根拠は[電源スライダーの仕様](https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/customize-power-slider)で、読み取りは実機で動作確認済み。設定の失敗・読み戻しの失敗や不一致は`Partial`。APIが無いOS（`EntryPointNotFoundException`・`DllNotFoundException`）には電源モードが無く設定対象が無いため、その旨をDetailに書き、電源プランの結果だけを返す。テストは偽の`IPowerOverlayScheme`だけを使い、実APIを呼ばない。
 
 ## UWPバックグラウンド実行
 

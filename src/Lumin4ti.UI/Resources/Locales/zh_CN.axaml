@@ -146,9 +146,9 @@
   <x:String x:Key="Text.Action.rdp-framerate.Label" xml:space="preserve">将远程桌面设为 60 FPS</x:String>
   <x:String x:Key="Text.Action.rdp-framerate.Desc" xml:space="preserve">缩短远程桌面连接的绘制帧间隔（DWMFRAMEINTERVAL=15），将默认的约 30 FPS 提升到约 60 FPS。此设置适用于作为被连接一方的本机。带宽占用会增加。OFF 会还原为默认帧率。</x:String>
   <x:String x:Key="Text.Action.auto-speedup.Label" xml:space="preserve">一键自动加速设置</x:String>
-  <x:String x:Key="Text.Action.auto-speedup.Desc" xml:space="preserve">一次性应用推荐的加速设置。开启内存压缩和页面合并，关闭应用启动预取（在 SSD 上效果很小），关闭 Edge 的后台运行和电源节流，并解除启动应用的启动延迟；然后将电源计划重置为 Windows 默认值并启用“平衡”。已处于目标状态的项目不会更改。结果会反映在各项目的卡片上；如需还原，请在各卡片上单独切换。电源计划重置每次都会执行：您创建的自定义电源计划会被删除，笔记本专用的电源设置也会恢复为默认值。由于会关闭 Edge 的后台运行，Edge 的启动会稍慢，扩展程序的通知也将无法送达。在笔记本上，部分项目会增加电池消耗，电源节流的更改需重启后生效。关闭应用启动预取后，操作记录器也会随之停用。</x:String>
+  <x:String x:Key="Text.Action.auto-speedup.Desc" xml:space="preserve">一次性应用推荐的加速设置。开启内存压缩和页面合并，关闭应用启动预取（在 SSD 上效果很小），关闭 Edge 的后台运行和电源节流，并解除启动应用的启动延迟；然后将电源计划重置为 Windows 默认值并启用“平衡”。已处于目标状态的项目不会更改。结果会反映在各项目的卡片上；如需还原，请在各卡片上单独切换。电源计划重置每次都会执行：您创建的自定义电源计划会被删除，笔记本专用的电源设置也会恢复为默认值。由于会关闭 Edge 的后台运行，Edge 的启动会稍慢，扩展程序的通知也将无法送达。在笔记本上，部分项目会增加电池消耗，电源节流的更改需重启后生效。关闭应用启动预取后，操作记录器也会随之停用。随后将 Windows 11 的电源模式设为“最佳性能”（笔记本上电池消耗会增加）。</x:String>
   <x:String x:Key="Text.Action.power-plan-reset.Label" xml:space="preserve">重置电源计划</x:String>
-  <x:String x:Key="Text.Action.power-plan-reset.Desc" xml:space="preserve">将电源计划重置为 Windows 默认值并启用“平衡”。您创建的自定义电源计划会被删除，笔记本专用的电源设置（包括厂商设置）也会恢复为默认值。每次执行都会重置，且无法撤销。如果您使用自定义电源计划，请不要执行。</x:String>
+  <x:String x:Key="Text.Action.power-plan-reset.Desc" xml:space="preserve">将电源计划重置为 Windows 默认值并启用“平衡”。您创建的自定义电源计划会被删除，笔记本专用的电源设置（包括厂商设置）也会恢复为默认值。每次执行都会重置，且无法撤销。如果您使用自定义电源计划，请不要执行。随后将 Windows 11 的电源模式设为“最佳性能”（笔记本上电池消耗会增加）。</x:String>
   <x:String x:Key="Text.Action.startup-speedup.Label" xml:space="preserve">移除启动应用的启动延迟</x:String>
   <x:String x:Key="Text.Action.startup-speedup.Desc" xml:space="preserve">禁用为让 Windows 优先绘制桌面而在登录后将启动应用延迟数秒到十几秒的机制（空闲等待 + 延迟计时器）。当你想立即开始使用常驻工具时很有用。登录后的那一刻可能会感觉稍重。OFF 会还原为默认的延迟行为。</x:String>
   <x:String x:Key="Text.Action.nvidia-msi-fix.Label" xml:space="preserve">优化 NVIDIA GPU 中断分配</x:String>
