@@ -22,7 +22,7 @@ ON/OFF設定・VBS/HVCI・UWP一括設定・操作途中の補償は [toggle-and
 
 Pathとクイックアクセスの並べ替えはデータ書き換えとして保護バックアップを維持する。ProtectedBackupStorageのACL・所有者・再解析ポイント検証は、タスク登録用XML・移行保留情報にも適用し、危険な保存領域を検出した場合はfail closedにする。
 
-クイックアクセスの並べ替えは、存在しないと確実に言えるピン留めだけを外し、残した項目があれば部分成功とする。判定条件・検証・復元は [quick-access-reorder.md](../readme/quick-access-reorder.md) にまとめる。
+クイックアクセスの並べ替えは、Shell 名前空間を開けないピン留めのうち存在しないと確実に言えるものだけを1回50件まで外し、残した項目があれば部分成功とする。外すのは (a) `X:\` 形式で準備完了の Fixed・Ram ドライブ上にあり、`GetAttributes` が FileNotFound・DirectoryNotFound を投げ、上位の既存フォルダーに再解析ポイントが無いもの、(b) ドライブ文字が `MountedDevices`・`DOS Devices`・`HKCU:\Network` のどこにも割り当てられていないものだけ。(b) はドライブ文字を割り当てる既知アプリ（Google ドライブ・VeraCrypt・rclone・Cryptomator・pCloud Drive・Box Drive・ImDisk・WinFsp・Dokan）が導入済みなら使わず、HKLM を読めない場合も無効にする。UNC・`::{GUID}`・`shell:`・ライブラリ・ネットワーク・準備未完了のドライブは付け直せないため残す。判定は検証済みバックアップと journal より前に行い、外す処理は journal 保存後に同じトランザクションで項目ごとに確認し、失敗時はバックアップから全件復元する。検証は集合の一致（大文字小文字無視）と開ける項目の昇順で行い、復元後だけ元の並びとの完全一致を求める。外したパスは結果 schema 4 の `RemovedMissingPaths` に入れる。
 
 ## ファイル操作の境界
 

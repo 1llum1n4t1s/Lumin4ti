@@ -12,6 +12,14 @@ ON/OFFの設定切り替えとDefenderの既定設定へのリセットは永続
 
 ONはBCDとレジストリ3値の無効化、OFFはその明示設定の削除。実効状態はOS・ポリシー・再起動に依存し、OFFで保護機能が必ず有効になるとは保証しない。
 
+## おまかせ高速化設定
+
+`AutoSpeedupAction`（`auto-speedup`）は、Performanceカテゴリの安全な高速化項目を`AutoSpeedupStep`（項目と目標ON/OFF）の列として順に適用し、新しい設定は持たない。`IMaintenanceBundle.BundledItemIds`で束ねたIdを公開し、ViewModelは実行後（キャンセル・失敗でも）該当トグルカードを読み直す。
+
+- 対象: 既定へ戻せて、特定のハード・症状に依らず、保護を下げず、好みやプライバシーの選択でもなく、副作用が小さいトグル。現在はメモリ圧縮（ON）、アプリ起動プリフェッチ（OFF）、ページ結合（ON）、Edgeバックグラウンド無効化、電力スロットリング無効化、スタートアップ遅延解除、最後に電源プランのリセット。除外（VBS/HVCI、好み・プライバシー系、ハード依存、UWP一括、ハイバネーション、事前起動、メニュー遅延など）は`MaintenanceActionCatalogTests`で検査する。
+- 動作: トグルは`GetStateAsync`で目標と同じならスキップし、違うものだけ`SetStateAsync`する。Actionは毎回実行する。判定不能はスキップするが成功に数えず、失敗・一部適用・判定不能があれば`Partial`、全件不成立は`Failed`。キャンセルは項目間で止める。各トグルのOFF契約をそのまま使うため、永続バックアップ・一括の元に戻す・復元ポイントは持たない。
+- `PowerPlanResetAction`: `powercfg -restoredefaultschemes`後にバランスを`/setactive`する。カスタムプランと個別設定が消えることを説明文に明記する。リセット失敗は`Failed`、`/setactive`失敗は`Partial`。リセット成功後は取消が来ても`/setactive`まで完了させる。
+
 ## UWPバックグラウンド実行
 
 トグルではなく一括設定として扱い、毎回インストール済み対象を再列挙する。「一括OFF」はDisabled/DisabledByUserを両方1、「一括ON」は両方0にする明示的な許可であり、値の削除やWindows既定への復帰ではない。アプリ追加後も同じボタンを続けて実行できる。Windowsのポリシーやアプリ側の制約まで解除するものではない。
