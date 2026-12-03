@@ -445,7 +445,9 @@ public sealed class MmAgentFeatureToggle(
                 "mmagent-launch-prefetch",
                 "アプリ起動プリフェッチ",
                 "よく使うアプリの読み込むファイルを学習し、起動時に先読みして起動を高速化する機能 (Prefetch) です。" +
-                "SSD でも起動待ちの短縮に寄与します。通常は有効のままを推奨しますが、Windows のバージョンによっては PowerShell から切り替えられません。"),
+                "HDD では起動待ちの短縮に有効ですが、SSD ではディスクが速いため効果が小さく、OFF にしても体感差はほとんどありません。" +
+                "SSD なら OFF を推奨し (おまかせ高速化も OFF にします)、HDD なら有効のままにしてください。OFF にすると下のオペレーションレコーダーも連動して無効になります。" +
+                "Windows のバージョンによっては PowerShell から切り替えられません。"),
             new MmAgentFeatureToggle(executor, provider, "ApplicationPreLaunch",
                 "mmagent-prelaunch",
                 "UWP アプリの事前起動",

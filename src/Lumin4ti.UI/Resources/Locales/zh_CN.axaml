@@ -126,15 +126,13 @@
   <x:String x:Key="Text.Action.mmagent-operation-api.Desc" xml:space="preserve">选择 SysMain（原 Superfetch）的操作记录器 API 用于记录的文件数量。该功能面向基准测试和性能分析工具，日常使用中用不到。数值越小，记录负载和磁盘占用越低。若要停用功能本身，请将上级项目「应用启动预读」设为 OFF —— 该 API 随预读子系统一同被禁用，无法单独禁用。</x:String>
   <x:String x:Key="Text.Choice.Default" xml:space="preserve">默认</x:String>
   <x:String x:Key="Text.Action.mmagent-launch-prefetch.Label" xml:space="preserve">应用程序启动预取</x:String>
-  <x:String x:Key="Text.Action.mmagent-launch-prefetch.Desc" xml:space="preserve">学习常用应用加载的文件，并在启动时预先取入以加快启动速度（Prefetch）。即使在 SSD 上也有助于减少启动等待。推荐：ON（Windows 默认也是 ON）。</x:String>
+  <x:String x:Key="Text.Action.mmagent-launch-prefetch.Desc" xml:space="preserve">学习常用应用加载的文件，并在启动时预先读取以加快启动速度（Prefetch）。对 HDD 有效，但在 SSD 上效果很小，关闭后几乎没有体感差异。建议：SSD 设为 OFF（自动加速也会设为 OFF），HDD 保持 ON。设为 OFF 时，下方的操作记录器也会随之停用。</x:String>
   <x:String x:Key="Text.Action.mmagent-prelaunch.Label" xml:space="preserve">UWP 应用预启动</x:String>
   <x:String x:Key="Text.Action.mmagent-prelaunch.Desc" xml:space="preserve">预测即将使用的 Store（UWP）应用，并在你打开之前在后台预先启动。感觉更快，但会提前消耗内存，因此若优先节省内存，推荐 OFF。</x:String>
   <x:String x:Key="Text.Action.paging-executive-reset.Label" xml:space="preserve">将内核分页设置重置为默认</x:String>
   <x:String x:Key="Text.Action.paging-executive-reset.Desc" xml:space="preserve">删除优化工具常写入的 DisablePagingExecutive（使内核代码始终驻留在 RAM 中的设置），还原为 Windows 默认的分页行为。该设置在现代 Windows 上益处甚微，还可能浪费内存。在未设置该项的电脑上不执行任何操作。</x:String>
   <x:String x:Key="Text.Action.vbs-hvci-off.Label" xml:space="preserve">禁用 VBS / HVCI（节省 1–2 GB 内存）</x:String>
   <x:String x:Key="Text.Action.vbs-hvci-off.Desc" xml:space="preserve">禁用基于虚拟化的安全（VBS）和虚拟机监控程序强制代码完整性（HVCI），释放始终预留的约 1–2 GB 内存。这是与安全性的权衡；如果你使用 Hyper-V、WSL2、Windows Sandbox、Docker Desktop 或 Credential Guard，请保持 OFF（默认）。 OFF 会删除 BCD 和注册表中的显式设置，交由 Windows 默认设置和策略决定。不保存或恢复之前的设置。</x:String>
-  <x:String x:Key="Text.Action.svchost-split-threshold.Label" xml:space="preserve">合并 SvcHost 进程（抑制拆分）</x:String>
-  <x:String x:Key="Text.Action.svchost-split-threshold.Desc" xml:space="preserve">默认情况下，Windows 会按功能拆分启动 svchost.exe（在 RAM 超过 3.5 GB 的电脑上）。将此项设为 ON 会把拆分阈值提到最大，将可分组的服务合并到更少的进程中，从而减少进程数量和内存占用（数十到一百多 MB）。被视为安全边界的服务（DiagTrack、Dnscache 等）不会被合并。OFF 会移除阈值并还原为默认拆分。</x:String>
   <x:String x:Key="Text.Action.uwp-background-off.Label" xml:space="preserve">UWP后台运行</x:String>
   <x:String x:Key="Text.Action.uwp-background-off.Desc" xml:space="preserve">全部OFF禁止当前已安装的Store（UWP）应用在后台运行；全部ON明确允许后台运行。ON不是恢复Windows默认设置。安装新应用后请重新执行。不会保存或恢复以前的各应用设置。 仅更改各应用设置。实际是否允许或禁止还取决于Windows全局设置、组织策略和应用自身的限制。</x:String>
   <x:String x:Key="Text.Action.recall-off.Label" xml:space="preserve">禁用 Windows Recall</x:String>
@@ -147,6 +145,10 @@
   <x:String x:Key="Text.Action.audio-priority.Desc" xml:space="preserve">将 Multimedia Class Scheduler 的播放/捕获任务优先级提升到最高值（6），以减少高负载下的音频掉帧和爆音。 OFF 会删除显式设置的 Priority 值。不保存或恢复之前的值。</x:String>
   <x:String x:Key="Text.Action.rdp-framerate.Label" xml:space="preserve">将远程桌面设为 60 FPS</x:String>
   <x:String x:Key="Text.Action.rdp-framerate.Desc" xml:space="preserve">缩短远程桌面连接的绘制帧间隔（DWMFRAMEINTERVAL=15），将默认的约 30 FPS 提升到约 60 FPS。此设置适用于作为被连接一方的本机。带宽占用会增加。OFF 会还原为默认帧率。</x:String>
+  <x:String x:Key="Text.Action.auto-speedup.Label" xml:space="preserve">一键自动加速设置</x:String>
+  <x:String x:Key="Text.Action.auto-speedup.Desc" xml:space="preserve">一次性应用推荐的加速设置。开启内存压缩和页面合并，关闭应用启动预取（在 SSD 上效果很小），关闭 Edge 的后台运行和电源节流，并解除启动应用的启动延迟；然后将电源计划重置为 Windows 默认值并启用“平衡”。已处于目标状态的项目不会更改。结果会反映在各项目的卡片上；如需还原，请在各卡片上单独切换。电源计划重置每次都会执行：您创建的自定义电源计划会被删除，笔记本专用的电源设置也会恢复为默认值。由于会关闭 Edge 的后台运行，Edge 的启动会稍慢，扩展程序的通知也将无法送达。在笔记本上，部分项目会增加电池消耗，电源节流的更改需重启后生效。关闭应用启动预取后，操作记录器也会随之停用。</x:String>
+  <x:String x:Key="Text.Action.power-plan-reset.Label" xml:space="preserve">重置电源计划</x:String>
+  <x:String x:Key="Text.Action.power-plan-reset.Desc" xml:space="preserve">将电源计划重置为 Windows 默认值并启用“平衡”。您创建的自定义电源计划会被删除，笔记本专用的电源设置（包括厂商设置）也会恢复为默认值。每次执行都会重置，且无法撤销。如果您使用自定义电源计划，请不要执行。</x:String>
   <x:String x:Key="Text.Action.startup-speedup.Label" xml:space="preserve">移除启动应用的启动延迟</x:String>
   <x:String x:Key="Text.Action.startup-speedup.Desc" xml:space="preserve">禁用为让 Windows 优先绘制桌面而在登录后将启动应用延迟数秒到十几秒的机制（空闲等待 + 延迟计时器）。当你想立即开始使用常驻工具时很有用。登录后的那一刻可能会感觉稍重。OFF 会还原为默认的延迟行为。</x:String>
   <x:String x:Key="Text.Action.nvidia-msi-fix.Label" xml:space="preserve">优化 NVIDIA GPU 中断分配</x:String>

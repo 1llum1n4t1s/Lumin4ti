@@ -277,6 +277,33 @@ public partial class CommandCategoryViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// 複数のトグルを束ねた Action の実行後に、束ねた項目のカードの状態を読み直す。
+    /// 束ねる項目は同じカテゴリに置く前提 (別カテゴリの項目はこの一覧に無いので読み直さない)。
+    /// </summary>
+    internal async Task ReloadBundledItemsAsync(CommandItemViewModel item)
+    {
+        if (item.Item is not IMaintenanceBundle bundle)
+        {
+            return;
+        }
+
+        foreach (var target in AllItems.Where(i => bundle.BundledItemIds.Contains(i.Item.Id)))
+        {
+            // 実行経路は UI スレッド上で続いているため、SetToggleAsync と同じく直接反映する。
+            // 読み直しは取消トークンを渡さず、中断された実行の後も実状態を表示へ揃える。
+            switch (target.Item)
+            {
+                case IMaintenanceToggle toggle:
+                    target.ApplyState(await QueryStateAsync(toggle.GetStateAsync, target.Item));
+                    break;
+                case IMaintenanceChoice choice:
+                    target.ApplySelectedValue(await QueryStateAsync(choice.GetSelectedValueAsync, target.Item));
+                    break;
+            }
+        }
+    }
+
     private static async Task ReloadChoiceAsync(CommandItemViewModel item, IMaintenanceChoice choice)
     {
         var actual = await QueryStateAsync(
@@ -363,6 +390,8 @@ public partial class CommandCategoryViewModel : ObservableObject
             {
                 item.RefreshCheckListEntries();
             }
+            // 束ねたトグルは途中でキャンセル・失敗しても一部が変わっているため、結果にかかわらず実状態を読み直す。
+            await ReloadBundledItemsAsync(item);
             LogOperationFinished(item, operationName, result, startedAt);
             ShowResult(
                 item,

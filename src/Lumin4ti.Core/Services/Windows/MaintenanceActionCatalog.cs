@@ -29,6 +29,55 @@ public sealed class MaintenanceActionCatalog
         ICleanupPreferences? preferences = null,
         IRebootCacheCleanupScheduler? rebootScheduler = null)
     {
+        // 「おまかせ高速化設定」が束ねるトグルは、下の一覧に載せる同じインスタンスを使う。
+        var mmAgentItems = MmAgentFeatureToggle.CreateAll(executor);
+        var edgeBackgroundOff = new RegistryToggle(
+            id: "edge-background-off",
+            label: "Edge のバックグラウンド常駐を無効化 (メモリ節約 100〜300MB)",
+            description:
+                "Microsoft Edge を閉じた後もバックグラウンドで動き続ける常駐機能と、サインイン時に先読み起動する Startup Boost をポリシーで無効化します。" +
+                "Edge を常用しない PC なら 100〜300MB 程度のメモリ節約になります。Edge の起動が少し遅くなる・拡張機能の通知が届かなくなるのがトレードオフです。OFF でポリシーを削除して Edge 既定に戻ります。",
+            category: CommandCategory.Performance,
+            specs:
+            [
+                new(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "BackgroundModeEnabled", RegistryValueKind.DWord, 0),
+                new(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "StartupBoostEnabled", RegistryValueKind.DWord, 0),
+            ]);
+        var powerThrottlingOff = new RegistryToggle(
+            id: "power-throttling-off",
+            label: "電力スロットリングを無効化",
+            description:
+                "Windows がバックグラウンドのプロセスの CPU クロックを自動的に落とす省電力機能 (Power Throttling) を無効化します。" +
+                "録画・エンコード・ビルドなどのバックグラウンド処理が遅くなる現象を防げます。常時フル性能で動くためノート PC ではバッテリー消費が増えます。OFF で既定の省電力動作に戻ります。",
+            category: CommandCategory.Performance,
+            specs: [new(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff", RegistryValueKind.DWord, 1)],
+            requiresReboot: true);
+        var startupSpeedup = new RegistryToggle(
+            id: "startup-speedup",
+            label: "スタートアップアプリの起動遅延を解除",
+            description:
+                "ログオン後、Windows がデスクトップ描画を優先するためにスタートアップアプリの起動を数秒〜十数秒遅らせる仕組み (アイドル待ち + 遅延タイマー) を無効化します。" +
+                "常駐ツールをすぐ使い始めたい場合に有効です。ログオン直後の体感が少し重くなることがあります。OFF で既定の遅延動作に戻ります。",
+            category: CommandCategory.Performance,
+            specs:
+            [
+                new(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "WaitForIdleState", RegistryValueKind.DWord, 0),
+                new(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "StartupDelayInMSec", RegistryValueKind.DWord, 0),
+            ]);
+        var powerPlanReset = new PowerPlanResetAction(executor);
+        var mmAgentToggle = (string id) => mmAgentItems.OfType<MmAgentFeatureToggle>().Single(t => t.Id == id);
+        // 目標状態: アプリ起動プリフェッチは SSD では効果が小さいため OFF、それ以外は ON。
+        var autoSpeedup = new AutoSpeedupAction(
+        [
+            new AutoSpeedupStep(mmAgentToggle("mmagent-memory-compression")),
+            new AutoSpeedupStep(mmAgentToggle("mmagent-launch-prefetch"), TargetState: false),
+            new AutoSpeedupStep(mmAgentToggle("mmagent-page-combining")),
+            new AutoSpeedupStep(edgeBackgroundOff),
+            new AutoSpeedupStep(powerThrottlingOff),
+            new AutoSpeedupStep(startupSpeedup),
+            new AutoSpeedupStep(powerPlanReset),
+        ]);
+
         Items =
         [
             // ═══ 更新・セキュリティ ═══
@@ -57,42 +106,16 @@ public sealed class MaintenanceActionCatalog
             new StoreCacheResetAction(executor),
 
             // ═══ パフォーマンス ═══
+            autoSpeedup,
             // MMAgent (メモリ管理) は機能ごとに個別トグル。ON = 機能有効 / OFF = 機能無効 (推奨値は各説明を参照)
-            .. MmAgentFeatureToggle.CreateAll(executor),
+            .. mmAgentItems,
             new PagingExecutiveResetAction(),
             new VirtualizationSecurityToggle(executor),
-            new RegistryToggle(
-                id: "svchost-split-threshold",
-                label: "SvcHost プロセスの統合 (分割抑制)",
-                description:
-                    "Windows は既定で svchost.exe を機能ごとに細かく分割起動します (RAM 3.5GB 超の PC)。この設定を ON にすると分割の閾値を最大化し、グループ化可能なサービスを少数のプロセスに統合してプロセス数とメモリ使用量 (数十〜百数十 MB) を削減します。" +
-                    "セキュリティ境界扱いのサービス (DiagTrack / Dnscache 等) は統合されません。OFF にすると閾値を削除して既定の分割動作に戻ります。",
-                category: CommandCategory.Performance,
-                specs: [new(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control", "SvcHostSplitThresholdInKB", RegistryValueKind.DWord, 0xFFFFFFFF)],
-                requiresReboot: true),
             new UwpBackgroundBatchSetting(),
-            new RegistryToggle(
-                id: "edge-background-off",
-                label: "Edge のバックグラウンド常駐を無効化 (メモリ節約 100〜300MB)",
-                description:
-                    "Microsoft Edge を閉じた後もバックグラウンドで動き続ける常駐機能と、サインイン時に先読み起動する Startup Boost をポリシーで無効化します。" +
-                    "Edge を常用しない PC なら 100〜300MB 程度のメモリ節約になります。Edge の起動が少し遅くなる・拡張機能の通知が届かなくなるのがトレードオフです。OFF でポリシーを削除して Edge 既定に戻ります。",
-                category: CommandCategory.Performance,
-                specs:
-                [
-                    new(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "BackgroundModeEnabled", RegistryValueKind.DWord, 0),
-                    new(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Edge", "StartupBoostEnabled", RegistryValueKind.DWord, 0),
-                ]),
+            edgeBackgroundOff,
             new RecallToggle(executor),
-            new RegistryToggle(
-                id: "power-throttling-off",
-                label: "電力スロットリングを無効化",
-                description:
-                    "Windows がバックグラウンドのプロセスの CPU クロックを自動的に落とす省電力機能 (Power Throttling) を無効化します。" +
-                    "録画・エンコード・ビルドなどのバックグラウンド処理が遅くなる現象を防げます。常時フル性能で動くためノート PC ではバッテリー消費が増えます。OFF で既定の省電力動作に戻ります。",
-                category: CommandCategory.Performance,
-                specs: [new(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff", RegistryValueKind.DWord, 1)],
-                requiresReboot: true),
+            powerThrottlingOff,
+            powerPlanReset,
             new RegistryToggle(
                 id: "mpo-off",
                 label: "MPO (マルチプレーンオーバーレイ) を無効化",
@@ -124,18 +147,7 @@ public sealed class MaintenanceActionCatalog
                 category: CommandCategory.Performance,
                 specs: [new(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations", "DWMFRAMEINTERVAL", RegistryValueKind.DWord, 15)],
                 requiresReboot: true),
-            new RegistryToggle(
-                id: "startup-speedup",
-                label: "スタートアップアプリの起動遅延を解除",
-                description:
-                    "ログオン後、Windows がデスクトップ描画を優先するためにスタートアップアプリの起動を数秒〜十数秒遅らせる仕組み (アイドル待ち + 遅延タイマー) を無効化します。" +
-                    "常駐ツールをすぐ使い始めたい場合に有効です。ログオン直後の体感が少し重くなることがあります。OFF で既定の遅延動作に戻ります。",
-                category: CommandCategory.Performance,
-                specs:
-                [
-                    new(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "WaitForIdleState", RegistryValueKind.DWord, 0),
-                    new(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "StartupDelayInMSec", RegistryValueKind.DWord, 0),
-                ]),
+            startupSpeedup,
             new NvidiaMsiFixAction(),
 
             // ═══ システム設定 ═══

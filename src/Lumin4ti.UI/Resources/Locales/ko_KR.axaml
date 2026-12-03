@@ -126,15 +126,13 @@
   <x:String x:Key="Text.Action.mmagent-operation-api.Desc" xml:space="preserve">SysMain(구 Superfetch)의 오퍼레이션 레코더 API가 기록에 사용하는 파일 수를 선택합니다. 벤치마크나 성능 분석 도구용 기능으로 일반적인 사용에서는 쓰지 않습니다. 수를 작게 할수록 기록 부하와 디스크 사용량을 줄일 수 있습니다. 기능 자체를 끄려면 상위 항목인 "앱 시작 프리페치"를 OFF로 하세요. 이 API는 프리페치 하위 시스템에 연동되어 비활성화되므로 단독으로 끌 수 없습니다.</x:String>
   <x:String x:Key="Text.Choice.Default" xml:space="preserve">기본값</x:String>
   <x:String x:Key="Text.Action.mmagent-launch-prefetch.Label" xml:space="preserve">응용 프로그램 시작 프리페치</x:String>
-  <x:String x:Key="Text.Action.mmagent-launch-prefetch.Desc" xml:space="preserve">자주 사용하는 앱이 로드하는 파일을 학습해 시작 시 미리 가져와 실행 속도를 높입니다(Prefetch). SSD에서도 실행 대기를 줄이는 데 도움이 됩니다. 권장: ON(Windows 기본값도 ON).</x:String>
+  <x:String x:Key="Text.Action.mmagent-launch-prefetch.Desc" xml:space="preserve">자주 쓰는 앱이 읽는 파일을 학습해 시작 시 미리 읽어 두어 실행을 빠르게 하는 기능(Prefetch)입니다. HDD에서는 유용하지만 SSD에서는 효과가 작아 OFF로 해도 체감 차이가 거의 없습니다. 권장: SSD는 OFF(자동 속도 향상도 OFF로 설정), HDD는 ON 유지. OFF로 하면 아래의 작업 기록기도 함께 비활성화됩니다.</x:String>
   <x:String x:Key="Text.Action.mmagent-prelaunch.Label" xml:space="preserve">UWP 앱 사전 실행</x:String>
   <x:String x:Key="Text.Action.mmagent-prelaunch.Desc" xml:space="preserve">곧 사용될 가능성이 높은 Store(UWP) 앱을 예측해 열기 전에 백그라운드에서 미리 실행합니다. 더 빠르게 느껴지지만 메모리를 미리 소비하므로 메모리 절약을 우선한다면 OFF를 권장합니다.</x:String>
   <x:String x:Key="Text.Action.paging-executive-reset.Label" xml:space="preserve">커널 페이징 설정을 기본값으로 초기화</x:String>
   <x:String x:Key="Text.Action.paging-executive-reset.Desc" xml:space="preserve">최적화 도구가 자주 기록하는 DisablePagingExecutive(커널 코드를 항상 RAM에 유지하는 설정)를 삭제하고 Windows 기본 페이징 동작으로 되돌립니다. 이 설정은 최신 Windows에서 이점이 거의 없고 메모리를 낭비할 수 있습니다. 설정되지 않은 PC에서는 아무 작업도 하지 않습니다.</x:String>
   <x:String x:Key="Text.Action.vbs-hvci-off.Label" xml:space="preserve">VBS / HVCI 비활성화(1~2 GB 메모리 절약)</x:String>
   <x:String x:Key="Text.Action.vbs-hvci-off.Desc" xml:space="preserve">가상화 기반 보안(VBS)과 하이퍼바이저 적용 코드 무결성(HVCI)을 비활성화해 항상 예약된 약 1~2 GB의 메모리를 확보합니다. 보안과의 절충이므로 Hyper-V, WSL2, Windows Sandbox, Docker Desktop, Credential Guard를 사용한다면 OFF(기본값)로 두세요. OFF는 BCD와 레지스트리의 명시적 설정을 삭제하고 Windows 기본값과 정책에 따릅니다. 이전 설정은 저장하거나 복원하지 않습니다.</x:String>
-  <x:String x:Key="Text.Action.svchost-split-threshold.Label" xml:space="preserve">SvcHost 프로세스 통합(분할 억제)</x:String>
-  <x:String x:Key="Text.Action.svchost-split-threshold.Desc" xml:space="preserve">기본적으로 Windows는 기능별로 분할된 svchost.exe를 시작합니다(RAM이 3.5 GB를 초과하는 PC). 이 항목을 ON으로 하면 분할 임계값을 최대로 높여 그룹화 가능한 서비스를 더 적은 프로세스로 통합하여 프로세스 수와 메모리 사용량(수십에서 100 MB 이상)을 줄입니다. 보안 경계로 취급되는 서비스(DiagTrack, Dnscache 등)는 통합되지 않습니다. OFF는 임계값을 제거하고 기본 분할로 되돌립니다.</x:String>
   <x:String x:Key="Text.Action.uwp-background-off.Label" xml:space="preserve">UWP 백그라운드 실행</x:String>
   <x:String x:Key="Text.Action.uwp-background-off.Desc" xml:space="preserve">일괄 OFF는 설치된 Store(UWP) 앱의 백그라운드 실행을 차단하고, 일괄 ON은 명시적으로 허용합니다. ON은 Windows 기본 설정으로 복원하는 작업이 아닙니다. 새 앱을 설치한 후 다시 실행하세요. 이전 앱별 설정은 저장하거나 복원하지 않습니다. 변경되는 것은 앱별 설정입니다. 실제 허용 또는 차단 여부는 Windows 전체 설정, 조직 정책, 앱의 제약에도 따릅니다.</x:String>
   <x:String x:Key="Text.Action.recall-off.Label" xml:space="preserve">Windows Recall 비활성화</x:String>
@@ -147,6 +145,10 @@
   <x:String x:Key="Text.Action.audio-priority.Desc" xml:space="preserve">부하가 높을 때 오디오 끊김과 잡음을 줄이기 위해 Multimedia Class Scheduler의 재생/캡처 작업 우선순위를 최고값(6)으로 높입니다. OFF는 명시적으로 지정된 Priority 값을 삭제합니다. 이전 값은 저장하거나 복원하지 않습니다.</x:String>
   <x:String x:Key="Text.Action.rdp-framerate.Label" xml:space="preserve">원격 데스크톱을 60 FPS로 설정</x:String>
   <x:String x:Key="Text.Action.rdp-framerate.Desc" xml:space="preserve">원격 데스크톱 연결의 그리기 프레임 간격을 단축해(DWMFRAMEINTERVAL=15) 기본 약 30 FPS에서 약 60 FPS로 높입니다. 이 설정은 연결되는 쪽인 이 PC에 적용됩니다. 대역폭 사용량이 늘어납니다. OFF는 기본 프레임 속도로 되돌립니다.</x:String>
+  <x:String x:Key="Text.Action.auto-speedup.Label" xml:space="preserve">자동 고속화 설정</x:String>
+  <x:String x:Key="Text.Action.auto-speedup.Desc" xml:space="preserve">권장 속도 향상 설정을 한꺼번에 적용합니다. 메모리 압축과 페이지 결합을 ON, 앱 실행 프리페치를 OFF(SSD에서는 효과가 작음)로 하고, Edge 백그라운드 실행과 전원 제한을 끄고, 시작 프로그램의 실행 지연을 해제한 뒤, 전원 관리 옵션을 Windows 기본값으로 초기화하고 균형 조정을 활성화합니다. 이미 목표 상태인 항목은 변경하지 않습니다. 결과는 각 항목 카드에 반영되며, 되돌리려면 각 카드에서 개별로 전환하세요. 전원 관리 옵션 초기화는 실행할 때마다 수행되며, 직접 만든 사용자 지정 전원 관리 옵션은 삭제되고 노트북 전용 전원 설정도 기본값으로 돌아갑니다. Edge의 백그라운드 실행을 끄기 때문에 Edge 시작이 다소 느려지고 확장 프로그램 알림이 도착하지 않습니다. 노트북에서는 배터리 소모가 늘어나는 항목이 있으며, 전원 제한 변경은 재부팅 후 적용됩니다. 앱 실행 프리페치를 OFF로 하면 작업 기록기도 함께 비활성화됩니다.</x:String>
+  <x:String x:Key="Text.Action.power-plan-reset.Label" xml:space="preserve">전원 관리 옵션 초기화</x:String>
+  <x:String x:Key="Text.Action.power-plan-reset.Desc" xml:space="preserve">전원 관리 옵션을 Windows 기본값으로 초기화하고 균형 조정을 활성화합니다. 직접 만든 사용자 지정 전원 관리 옵션은 삭제되고, 제조사 설정을 포함한 노트북 전용 전원 설정도 기본값으로 돌아갑니다. 실행할 때마다 초기화되며 되돌릴 수 없습니다. 사용자 지정 전원 관리 옵션을 사용 중이면 실행하지 마세요.</x:String>
   <x:String x:Key="Text.Action.startup-speedup.Label" xml:space="preserve">시작 프로그램 실행 지연 제거</x:String>
   <x:String x:Key="Text.Action.startup-speedup.Desc" xml:space="preserve">Windows가 바탕 화면 그리기를 우선하도록 로그온 후 몇 초에서 십수 초 동안 시작 프로그램을 지연시키는 방식(유휴 대기 + 지연 타이머)을 비활성화합니다. 상주 도구를 바로 사용하고 싶을 때 유용합니다. 로그온 직후에는 다소 무겁게 느껴질 수 있습니다. OFF는 기본 지연 동작으로 되돌립니다.</x:String>
   <x:String x:Key="Text.Action.nvidia-msi-fix.Label" xml:space="preserve">NVIDIA GPU 인터럽트 분산 최적화</x:String>
