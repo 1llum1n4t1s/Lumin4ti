@@ -146,9 +146,11 @@
   <x:String x:Key="Text.Action.rdp-framerate.Label" xml:space="preserve">將遠端桌面設為 60 FPS</x:String>
   <x:String x:Key="Text.Action.rdp-framerate.Desc" xml:space="preserve">縮短遠端桌面連線的繪製畫面間隔（DWMFRAMEINTERVAL=15），將預設的約 30 FPS 提升到約 60 FPS。此設定適用於作為被連線一方的本機。頻寬使用量會增加。OFF 會還原為預設畫面更新率。</x:String>
   <x:String x:Key="Text.Action.auto-speedup.Label" xml:space="preserve">一鍵自動加速設定</x:String>
-  <x:String x:Key="Text.Action.auto-speedup.Desc" xml:space="preserve">一次套用建議的加速設定。開啟記憶體壓縮與頁面合併，關閉應用程式啟動預取（在 SSD 上效果很小），關閉 Edge 的背景執行與電源節流，並解除啟動應用程式的啟動延遲；接著將電源計劃重設為 Windows 預設值並啟用「平衡」。已處於目標狀態的項目不會變更。結果會反映在各項目的卡片上；如需還原，請在各卡片上個別切換。電源計劃重設每次都會執行：您建立的自訂電源計劃會被刪除，筆記型電腦專用的電源設定也會恢復為預設值。由於會關閉 Edge 的背景執行，Edge 的啟動會稍慢，擴充功能的通知也將無法送達。在筆記型電腦上，部分項目會增加電池耗電，電源節流的變更需重新啟動後生效。關閉應用程式啟動預取後，作業記錄器也會一併停用。接著將 Windows 11 的電源模式設為「最佳效能」（筆記型電腦上電池耗電會增加）。最後設定關閉螢幕和睡眠的時間：接上電源時 120 分鐘後關閉螢幕、永不睡眠；使用電池時 15 分鐘後關閉螢幕、30 分鐘後睡眠。</x:String>
+  <x:String x:Key="Text.Action.auto-speedup.Desc" xml:space="preserve">一次套用建議的加速設定。開啟記憶體壓縮與頁面合併，關閉應用程式啟動預取（在 SSD 上效果很小），關閉 Edge 的背景執行與電源節流，並解除啟動應用程式的啟動延遲；接著將電源計劃重設為 Windows 預設值並啟用「平衡」。已處於目標狀態的項目不會變更。結果會反映在各項目的卡片上；如需還原，請在各卡片上個別切換。電源計劃重設每次都會執行：您建立的自訂電源計劃會被刪除，筆記型電腦專用的電源設定也會恢復為預設值。由於會關閉 Edge 的背景執行，Edge 的啟動會稍慢，擴充功能的通知也將無法送達。在筆記型電腦上，部分項目會增加電池耗電，電源節流的變更需重新啟動後生效。關閉應用程式啟動預取後，作業記錄器也會一併停用。接著將 Windows 11 的電源模式設為「最佳效能」（筆記型電腦上電池耗電會增加）。最後設定關閉螢幕和睡眠的時間：接上電源時 120 分鐘後關閉螢幕、永不睡眠；使用電池時 15 分鐘後關閉螢幕、30 分鐘後睡眠。最後會重設 DWM (桌面視窗管理員)，因此畫面會短暫變暗或閃爍。</x:String>
   <x:String x:Key="Text.Action.power-plan-reset.Label" xml:space="preserve">重設電源計劃</x:String>
   <x:String x:Key="Text.Action.power-plan-reset.Desc" xml:space="preserve">將電源計劃重設為 Windows 預設值並啟用「平衡」。您建立的自訂電源計劃會被刪除，筆記型電腦專用的電源設定（包括廠商設定）也會恢復為預設值。每次執行都會重設，且無法復原。如果您使用自訂電源計劃，請不要執行。接著將 Windows 11 的電源模式設為「最佳效能」（筆記型電腦上電池耗電會增加）。最後設定關閉螢幕和睡眠的時間：接上電源時 120 分鐘後關閉螢幕、永不睡眠；使用電池時 15 分鐘後關閉螢幕、30 分鐘後睡眠。</x:String>
+  <x:String x:Key="Text.Action.dwm-reset.Label" xml:space="preserve">重設 DWM</x:String>
+  <x:String x:Key="Text.Action.dwm-reset.Desc" xml:space="preserve">重新啟動桌面視窗管理員 (dwm.exe)。有助於解決顯示異常與閃爍。畫面可能會短暫變暗或閃爍，已開啟的視窗也可能短暫顯示異常。Windows 會自動重新啟動它，因此沒有需要復原的操作。</x:String>
   <x:String x:Key="Text.Action.startup-speedup.Label" xml:space="preserve">移除啟動應用程式的啟動延遲</x:String>
   <x:String x:Key="Text.Action.startup-speedup.Desc" xml:space="preserve">停用為讓 Windows 優先繪製桌面而在登入後將啟動應用程式延遲數秒到十幾秒的機制（閒置等待 + 延遲計時器）。當你想立即開始使用常駐工具時很有用。登入後的那一刻可能會感覺稍重。OFF 會還原為預設的延遲行為。</x:String>
   <x:String x:Key="Text.Action.nvidia-msi-fix.Label" xml:space="preserve">最佳化 NVIDIA GPU 中斷分配</x:String>

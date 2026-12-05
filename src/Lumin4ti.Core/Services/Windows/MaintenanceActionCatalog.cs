@@ -65,6 +65,7 @@ public sealed class MaintenanceActionCatalog
                 new(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "StartupDelayInMSec", RegistryValueKind.DWord, 0),
             ]);
         var powerPlanReset = new PowerPlanResetAction(executor);
+        var dwmReset = new DwmResetAction();
         var mmAgentToggle = (string id) => mmAgentItems.OfType<MmAgentFeatureToggle>().Single(t => t.Id == id);
         // 目標状態: アプリ起動プリフェッチは SSD では効果が小さいため OFF、それ以外は ON。
         var autoSpeedup = new AutoSpeedupAction(
@@ -76,6 +77,7 @@ public sealed class MaintenanceActionCatalog
             new AutoSpeedupStep(powerThrottlingOff),
             new AutoSpeedupStep(startupSpeedup),
             new AutoSpeedupStep(powerPlanReset),
+            new AutoSpeedupStep(dwmReset),
         ]);
 
         Items =
@@ -116,6 +118,7 @@ public sealed class MaintenanceActionCatalog
             new RecallToggle(executor),
             powerThrottlingOff,
             powerPlanReset,
+            dwmReset,
             new RegistryToggle(
                 id: "mpo-off",
                 label: "MPO (マルチプレーンオーバーレイ) を無効化",

@@ -53,6 +53,7 @@ public sealed class MaintenanceActionCatalogTests
             "power-throttling-off",
             "startup-speedup",
             "power-plan-reset",
+            "dwm-reset",
         ];
         CollectionAssert.AreEqual(expected, action.BundledItemIds.ToList());
         Assert.AreSame(action, items.First(item => item.Category == CommandCategory.Performance));
@@ -64,6 +65,7 @@ public sealed class MaintenanceActionCatalogTests
         }
 
         Assert.IsInstanceOfType<PowerPlanResetAction>(items.Single(i => i.Id == "power-plan-reset"));
+        Assert.IsInstanceOfType<DwmResetAction>(items.Single(i => i.Id == "dwm-reset"));
     }
 
     [TestMethod]
