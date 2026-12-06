@@ -37,5 +37,5 @@ Lumin4ti は Windows 10/11 向けのメンテナンス・最適化 GUI ツール
 - ログ・winget・AUMID・状態表示の変更時とレビュー前に [conventions.md](docs/agents/conventions.md) を読む。
 - UI 文言・辞書を変える前に [localization.md](docs/agents/localization.md) を読む。
 - 配布・署名・リリース・移行コードを変える前に [cloudflare-r2-sigilune.md](docs/agents/cloudflare-r2-sigilune.md) を読む。
-- ドメイン・更新 URL を変える前に [2026-07-2027-05-31.md](docs/agents/2026-07-2027-05-31.md) を読む (旧ホストは 2027/05/31 まで残す)。
+- ドメイン・更新 URL を変える前に [2026-07-2027-05-31.md](docs/agents/2026-07-2027-05-31.md) を読む (旧ドメイン `nephilim.jp` は 2026-12-06 に削除済みで、旧ホストの配信は終了した)。
 - 構造と設計判断の正本は [DESIGN.md](DESIGN.md)。
