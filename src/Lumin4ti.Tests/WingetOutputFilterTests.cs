@@ -384,6 +384,34 @@ public sealed class WingetOutputFilterTests
         Assert.AreEqual("Brave.BraveOrigin.Nightly", packages[0].Id);
     }
 
+    [TestMethod]
+    public void バージョン列の比較接頭辞があっても一覧を解析できる()
+    {
+        const string output =
+            "名前                                ID                              バージョン          利用可能            ソース\n" +
+            "------------------------------------------------------------------------------------------------------------------\n" +
+            "cloudflared  Cloudflare.cloudflared  2026.10.7  2026.12.0  winget\n" +
+            "Python Launcher  Python.Launcher  < 3.15.2  3.15.2  winget\n" +
+            "WinMerge x64 (Current user, 64-bit) WinMerge.WinMerge 2.16.60.0 2.16.60.2 winget\n" +
+            "12 アップグレードを利用できます。";
+
+        Assert.IsTrue(WingetUpgradeAction.TryParsePackageTable(output, out var packages, out _));
+        CollectionAssert.AreEqual(
+            new[] { "Cloudflare.cloudflared", "Python.Launcher", "WinMerge.WinMerge" },
+            packages.Select(package => package.Id).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { "cloudflared", "Python Launcher", "WinMerge x64 (Current user, 64-bit)" },
+            packages.Select(package => package.Name).ToArray());
+
+        Assert.IsFalse(WingetUpgradeAction.TryParsePackageTable(
+            output.Replace("Python.Launcher", "a|b", StringComparison.Ordinal), out _, out _));
+        // 比較記号の後が版でない行と、ID が欠けて比較記号が ID 位置に来る行。
+        Assert.IsFalse(WingetUpgradeAction.TryParsePackageTable(
+            output.Replace("< 3.15.2", "< abc", StringComparison.Ordinal), out _, out _));
+        Assert.IsFalse(WingetUpgradeAction.TryParsePackageTable(
+            output.Replace("Python Launcher  Python.Launcher", "Python", StringComparison.Ordinal), out _, out _));
+    }
+
     private const int PortableScopeFailure = unchecked((int)0x8A15007D);
     private const int NoApplicableUpgradeFailure = unchecked((int)0x8A150014);
     private const string GuidanceCommand = "winget upgrade --id Mozilla.Firefox --exact --source winget";

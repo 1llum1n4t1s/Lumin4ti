@@ -360,10 +360,26 @@ public sealed partial class WingetUpgradeAction : IMaintenanceAction
                     break;
                 }
 
-                var idToken = rowTokens[rowTokens.Count - columnsAfterId - 1];
+                var idIndex = rowTokens.Count - columnsAfterId - 1;
+                // インストール版が特定できないと winget は「< 3.15.2」のように表示し、
+                // 比較記号が 1 トークン増えて右から数えた ID 位置がずれる。
+                var hasVersionPrefix = idIndex > 0
+                    && rowTokens[idIndex].Value is "<" or ">"
+                    && char.IsAsciiDigit(rowTokens[idIndex + 1].Value[0]);
+                if (hasVersionPrefix)
+                {
+                    idIndex--;
+                }
+
+                var idToken = rowTokens[idIndex];
                 var id = idToken.Value;
                 if (!id.Contains('.'))
                 {
+                    if (hasVersionPrefix)
+                    {
+                        return false;
+                    }
+
                     // 表末尾の「3 upgrades available」のような集計行はここで終了する。
                     // 一方、シェルメタ文字を含む ID らしき値は安全側に倒して一覧全体を拒否する。
                     if (id.Contains('…') || id.Any(character => character is ';' or '|' or '&' or '<' or '>'))
@@ -727,9 +743,32 @@ public sealed class DefenderSignatureUpdateAction : IMaintenanceAction
             return MaintenanceActionResult.Fail("MpCmdRun.exe が見つかりませんでした (Defender 無効環境の可能性があります)");
         }
 
+        // サービスが無効だと -SignatureUpdate は何もせず exit=0 を返すため、先に利用状態を確認する。
+        // 確認自体が失敗しただけなら (モジュール不在など)、従来どおり実行する。
+        var check = await _executor.RunAsync(
+            "powershell.exe",
+            DefenderResetAction.BuildAvailabilityCheckArguments(),
+            ct);
+        var parsed = DefenderResetAction.TryParseAvailability(check.StandardOutput, out var availability)
+            && check.Success;
+        if (parsed ? !availability.AMServiceEnabled : DefenderCommandSupport.IsDefenderUnavailable(check))
+        {
+            LoggerBootstrap.Log.Info($"{Id}: Defender サービスが無効なため実行しません");
+            return MaintenanceActionResult.Fail(
+                "Microsoft Defender Antivirus のサービスが無効なため、定義キャッシュのクリアと更新確認は実行していません。" +
+                "別のウイルス対策ソフトが有効な場合は Windows によって自動的に無効化されます。");
+        }
+
+        if (!parsed)
+        {
+            LoggerBootstrap.Log.Info(
+                $"{Id}: Defender 利用状態を確認できないまま続行します: {CommandFailureDiagnostic.Format(check)}");
+        }
+
         // Microsoft のキャッシュ消去・更新手順。基本定義全体を巻き戻す -All は使わない。
         // https://www.microsoft.com/en-us/wdsi/defenderupdates
-        // 動的シグネチャを削除できなくても更新確認は試す。
+        // 動的シグネチャを削除できなくても更新確認は試す
+        // (Defender 無効 0x800106BA で何も削除されなかった場合を除く)。
         CommandExecutionResult remove;
         try
         {
@@ -759,6 +798,11 @@ public sealed class DefenderSignatureUpdateAction : IMaintenanceAction
         if (!remove.Success)
         {
             LoggerBootstrap.Log.Error($"{Id}: 動的シグネチャの削除に失敗: {CommandFailureDiagnostic.Format(remove)}");
+            if (DefenderCommandSupport.IsDefenderUnavailable(remove))
+            {
+                // 何も削除されておらず、更新確認は空振りの成功になるため実行しない。
+                return MaintenanceActionResult.Fail(DefenderCommandSupport.DescribeFailure(remove));
+            }
         }
 
         // 削除後の更新確認はクリティカル区間。UI のキャンセルで更新を中断しない。
@@ -947,6 +991,7 @@ public sealed class DefenderResetAction : IMaintenanceAction
     internal static string BuildResetScript() =>
         """
             $ErrorActionPreference = 'Stop'
+            $ProgressPreference = 'SilentlyContinue'
             try {
                 Import-Module Defender -ErrorAction Stop
                 $status = Get-MpComputerStatus -ErrorAction Stop
@@ -1128,12 +1173,7 @@ internal static class DefenderCommandSupport
             return DefenderUnavailableMessage;
         }
 
-        var output = string.IsNullOrWhiteSpace(result.StandardError)
-            ? result.StandardOutput
-            : result.StandardError;
-        var lastLine = output
-            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .LastOrDefault();
+        var lastLine = LastDiagnosticLine(result.StandardError) ?? LastDiagnosticLine(result.StandardOutput);
 
         if (string.IsNullOrWhiteSpace(lastLine))
         {
@@ -1145,6 +1185,16 @@ internal static class DefenderCommandSupport
         var detail = sanitized.Length <= maxLength ? sanitized : sanitized[..maxLength] + "…";
         return $"  - {detail}";
     }
+
+    /// <summary>PowerShell がエラー出力へ混ぜる CLIXML (進捗レコード) を除いた最後の行。</summary>
+    internal static string? LastDiagnosticLine(string output) =>
+        output
+            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .LastOrDefault(line =>
+                !line.Equals("#< CLIXML", StringComparison.OrdinalIgnoreCase)
+                && !line.StartsWith("<Objs", StringComparison.OrdinalIgnoreCase)
+                && !line.StartsWith("</Objs", StringComparison.OrdinalIgnoreCase)
+                && !line.Contains("System.Management.Automation.ProgressRecord", StringComparison.OrdinalIgnoreCase));
 
     internal static bool IsDefenderUnavailable(CommandExecutionResult result)
     {
@@ -1204,13 +1254,8 @@ public sealed class SecurityAppResetAction(ICommandExecutor executor) : IMainten
 
     internal static string DescribeFailure(CommandExecutionResult result)
     {
-        var lines = (result.StandardError + Environment.NewLine + result.StandardOutput)
-            .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var failure = lines.LastOrDefault(line =>
-            !line.Equals("#< CLIXML", StringComparison.OrdinalIgnoreCase)
-            && !line.StartsWith("<Objs", StringComparison.OrdinalIgnoreCase)
-            && !line.StartsWith("</Objs", StringComparison.OrdinalIgnoreCase)
-            && !line.Contains("System.Management.Automation.ProgressRecord", StringComparison.OrdinalIgnoreCase));
+        var failure = DefenderCommandSupport.LastDiagnosticLine(
+            result.StandardError + Environment.NewLine + result.StandardOutput);
         if (string.IsNullOrWhiteSpace(failure))
         {
             return string.Empty;

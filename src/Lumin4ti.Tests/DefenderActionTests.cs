@@ -63,25 +63,66 @@ public sealed class DefenderActionTests
     [TestMethod]
     public async Task 動的シグネチャを削除してから定義の更新を確認する()
     {
-        var executor = new RecordingExecutor(Success(), Success() with { StandardOutput = "Signature update finished. No updates needed" });
+        var executor = new RecordingExecutor(Available(), Success(), Success() with { StandardOutput = "Signature update finished. No updates needed" });
         var action = new DefenderSignatureUpdateAction(executor, () => @"C:\Defender\MpCmdRun.exe");
 
         var result = await action.ExecuteAsync();
 
         Assert.IsTrue(result.Success);
-        Assert.AreEqual(2, executor.Calls.Count);
-        Assert.AreEqual("-RemoveDefinitions -DynamicSignatures", executor.Calls[0].Arguments);
-        Assert.AreEqual("-SignatureUpdate", executor.Calls[1].Arguments);
+        Assert.AreEqual(3, executor.Calls.Count);
+        Assert.AreEqual("-RemoveDefinitions -DynamicSignatures", executor.Calls[1].Arguments);
+        Assert.AreEqual("-SignatureUpdate", executor.Calls[2].Arguments);
         StringAssert.Contains(result.Detail, "動的シグネチャの削除: OK");
         StringAssert.Contains(result.Detail, "定義の更新確認: OK");
         Assert.IsFalse(result.Detail.Contains("再取得", StringComparison.Ordinal));
-        Assert.IsFalse(executor.Calls[1].Token.CanBeCanceled);
+        Assert.IsFalse(executor.Calls[2].Token.CanBeCanceled);
+    }
+
+    [TestMethod]
+    [DataRow(0, "{\"AMServiceEnabled\":false,\"AntivirusEnabled\":false}", "")]
+    [DataRow(1, "", "操作に失敗しました: 0x800106ba")]
+    public async Task Defenderサービス無効時は定義の削除も更新もしない(int exitCode, string output, string error)
+    {
+        var executor = new RecordingExecutor(
+            new CommandExecutionResult(exitCode == 0, "powershell.exe", exitCode, output, error));
+        var action = new DefenderSignatureUpdateAction(executor, () => @"C:\Defender\MpCmdRun.exe");
+
+        var result = await action.ExecuteAsync();
+
+        Assert.AreEqual(MaintenanceActionStatus.Failed, result.Status);
+        StringAssert.Contains(result.Detail, "無効");
+        Assert.AreEqual(1, executor.Calls.Count);
+    }
+
+    [TestMethod]
+    public async Task 利用状態を確認できないだけなら定義の更新を実行する()
+    {
+        var executor = new RecordingExecutor(Failure(1, "module not found"), Success(), Success());
+        var action = new DefenderSignatureUpdateAction(executor, () => @"C:\Defender\MpCmdRun.exe");
+
+        var result = await action.ExecuteAsync();
+
+        Assert.IsTrue(result.Success);
+        Assert.AreEqual(3, executor.Calls.Count);
+    }
+
+    [TestMethod]
+    public async Task 削除がDefender無効で失敗したら更新確認を成功と表示しない()
+    {
+        var executor = new RecordingExecutor(Failure(1, "module not found"), Failure(2, "hr = 0x800106ba"));
+        var action = new DefenderSignatureUpdateAction(executor, () => @"C:\Defender\MpCmdRun.exe");
+
+        var result = await action.ExecuteAsync();
+
+        Assert.AreEqual(MaintenanceActionStatus.Failed, result.Status);
+        Assert.IsFalse(result.Detail.Contains("OK", StringComparison.Ordinal));
+        Assert.AreEqual(2, executor.Calls.Count);
     }
 
     [TestMethod]
     public async Task 動的シグネチャの削除に失敗した場合は更新成功でも全体を失敗にする()
     {
-        var executor = new RecordingExecutor(Failure(5, "Access denied"), Success());
+        var executor = new RecordingExecutor(Available(), Failure(5, "Access denied"), Success());
         var action = new DefenderSignatureUpdateAction(executor, () => @"C:\Defender\MpCmdRun.exe");
 
         var result = await action.ExecuteAsync();
@@ -109,10 +150,10 @@ public sealed class DefenderActionTests
         await Assert.ThrowsAsync<OperationCanceledException>(
             () => action.ExecuteAsync(cts.Token));
 
-        Assert.AreEqual(2, executor.Calls.Count);
-        Assert.AreEqual(DefenderSignatureUpdateAction.RemoveDefinitionsArguments, executor.Calls[0].Arguments);
-        Assert.AreEqual(DefenderSignatureUpdateAction.SignatureUpdateArguments, executor.Calls[1].Arguments);
-        Assert.IsFalse(executor.Calls[1].Token.CanBeCanceled,
+        Assert.AreEqual(3, executor.Calls.Count);
+        Assert.AreEqual(DefenderSignatureUpdateAction.RemoveDefinitionsArguments, executor.Calls[1].Arguments);
+        Assert.AreEqual(DefenderSignatureUpdateAction.SignatureUpdateArguments, executor.Calls[2].Arguments);
+        Assert.IsFalse(executor.Calls[2].Token.CanBeCanceled,
             "補償用の定義再取得は呼び出し元のキャンセルから独立している必要があります");
     }
 
@@ -154,7 +195,9 @@ public sealed class DefenderActionTests
                       script.IndexOf("$p = Get-MpPreference", StringComparison.Ordinal));
         Assert.IsFalse(script.Contains("Set-Content", StringComparison.Ordinal));
         Assert.IsFalse(script.Contains("ConfigDefender", StringComparison.Ordinal));
-        Assert.IsFalse(script.Contains("SilentlyContinue", StringComparison.Ordinal));
+        // 進捗の抑止だけを許し、エラーの握りつぶしには使わない。
+        StringAssert.Contains(script, "$ProgressPreference = 'SilentlyContinue'");
+        Assert.AreEqual(2, script.Split("SilentlyContinue").Length);
     }
 
     [TestMethod]
@@ -199,7 +242,10 @@ public sealed class DefenderActionTests
         var executor = new RecordingExecutor(
             new(true, "powershell.exe", 0,
                 "{\"AMServiceEnabled\":true,\"AntivirusEnabled\":true}", string.Empty),
-            success ? Success() : Failure(1, commandFailure));
+            success
+                ? Success()
+                : Failure(1, "#< CLIXML\n" + commandFailure +
+                    "\n<Objs Version=\"1.1.0.1\"><Obj><T>System.Management.Automation.ProgressRecord</T></Obj></Objs>"));
         var action = new DefenderResetAction(executor);
 
         var result = await action.ExecuteAsync();
@@ -212,6 +258,7 @@ public sealed class DefenderActionTests
         {
             StringAssert.StartsWith(result.Detail, "リセットに失敗しました (exit=1)");
             StringAssert.Contains(result.Detail, commandFailure);
+            Assert.IsFalse(result.Detail.Contains("<Objs", StringComparison.Ordinal));
         }
     }
 
@@ -266,6 +313,9 @@ public sealed class DefenderActionTests
     private static CommandExecutionResult Success() =>
         new(true, string.Empty, 0, string.Empty, string.Empty);
 
+    private static CommandExecutionResult Available() =>
+        Success() with { StandardOutput = "{\"AMServiceEnabled\":true,\"AntivirusEnabled\":true}" };
+
     private static CommandExecutionResult Failure(int exitCode, string standardError) =>
         new(false, string.Empty, exitCode, string.Empty, standardError);
 
@@ -283,7 +333,7 @@ public sealed class DefenderActionTests
             TimeSpan? timeout = null)
         {
             Calls.Add((arguments, ct));
-            if (Calls.Count == 1)
+            if (arguments == DefenderSignatureUpdateAction.RemoveDefinitionsArguments)
             {
                 cancellation.Cancel();
                 return Task.FromCanceled<CommandExecutionResult>(ct);
