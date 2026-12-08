@@ -43,7 +43,8 @@ public sealed class DwmResetAction : IMaintenanceAction
                 return MaintenanceActionResult.Fail("  - dwm.exe が再解析ポイントのため DWM をリセットできません");
             }
 
-            if (!ExecutableTrustVerifier.TryVerify(dwmPath, "Microsoft Windows", out var trustFailure))
+            // dwm.exe は埋め込み署名を持たずカタログ署名だけのため、OS ファイル向けの検証を使う。
+            if (!ExecutableTrustVerifier.TryVerifyOperatingSystemFile(dwmPath, "Microsoft Windows",out var trustFailure))
             {
                 return MaintenanceActionResult.Fail($"  - dwm.exe の署名を検証できないため DWM をリセットできません: {trustFailure}");
             }

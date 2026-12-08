@@ -43,4 +43,40 @@ public sealed class ExecutableTrustVerifierTests
             out var reason));
         StringAssert.Contains(reason, "見つかりません");
     }
+
+    [TestMethod]
+    public void カタログ署名のみのdwmはOSファイル向けの検証だけが受け入れる()
+    {
+        var dwm = Path.Combine(Environment.SystemDirectory, "dwm.exe");
+
+        Assert.IsTrue(
+            ExecutableTrustVerifier.TryVerifyOperatingSystemFile(dwm, "Microsoft Windows", out var reason),
+            reason);
+        Assert.IsFalse(ExecutableTrustVerifier.TryVerify(dwm, "Microsoft Windows", out var embeddedOnly));
+        StringAssert.Contains(embeddedOnly, "0x800B0100");
+        Assert.IsFalse(ExecutableTrustVerifier.TryVerifyOperatingSystemFile(dwm, "Example", out var wrongSigner));
+        StringAssert.Contains(wrongSigner, "署名者が想定と異なります");
+    }
+
+    [TestMethod]
+    public void 署名もカタログもない実行ファイルは拒否する()
+    {
+        var directory = Directory.CreateTempSubdirectory("lumin4ti-trust-");
+        try
+        {
+            // 非 PE だとカタログ照合の前に別の状態で落ちるため、未署名の有効な PE を使う。
+            var unsigned = Path.Combine(directory.FullName, "unsigned.dll");
+            File.Copy(typeof(ExecutableTrustVerifierTests).Assembly.Location, unsigned);
+
+            Assert.IsFalse(ExecutableTrustVerifier.TryVerifyOperatingSystemFile(
+                unsigned,
+                "Microsoft Windows",
+                out var reason));
+            StringAssert.Contains(reason, "該当するカタログもありません");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
 }
