@@ -4,18 +4,30 @@
         Title="{DynamicResource Text.Cleanup.Slim.Ui.RestorePoint.Unavailable.Title}"
         Width="460" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource Brush.Window}">
-  <StackPanel Margin="20" Spacing="16">
-    <TextBlock Text="{DynamicResource Text.Cleanup.Slim.Ui.RestorePoint.Unavailable.Title}"
-               FontSize="16" FontWeight="SemiBold" />
-    <TextBlock x:Name="BodyText" TextWrapping="Wrap" />
-    <WrapPanel Orientation="Horizontal">
-      <Button x:Name="ContinueButton" Classes="danger" Margin="0,0,8,8"
-              Content="{DynamicResource Text.Cleanup.Slim.Ui.RestorePoint.ContinueWithout}" />
-      <Button x:Name="EnableButton" Margin="0,0,8,8"
-              Content="{DynamicResource Text.Cleanup.Slim.Ui.RestorePoint.EnableAndRetry}" />
-      <Button x:Name="AbortButton" Margin="0,0,8,8"
-              Content="{DynamicResource Text.Cleanup.Slim.Ui.RestorePoint.Abort}" />
-    </WrapPanel>
-  </StackPanel>
+        TransparencyLevelHint="AcrylicBlur"
+        Background="Transparent">
+  <Panel>
+    <ExperimentalAcrylicBorder IsHitTestVisible="False">
+      <ExperimentalAcrylicBorder.Material>
+        <ExperimentalAcrylicMaterial BackgroundSource="Digger" TintColor="{DynamicResource Color.Window}" />
+      </ExperimentalAcrylicBorder.Material>
+    </ExperimentalAcrylicBorder>
+    <Border Background="{DynamicResource Brush.Window}" IsHitTestVisible="False" Opacity="0.5" />
+    <Grid x:Name="DialogBody" RowDefinitions="Auto,Auto">
+      <StackPanel Spacing="16">
+        <TextBlock Text="{DynamicResource Text.Cleanup.Slim.Ui.RestorePoint.Unavailable.Title}"
+                   FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Brush.FG1}" TextWrapping="Wrap" />
+        <TextBlock x:Name="BodyText" FontSize="14" Foreground="{DynamicResource Brush.FG1}" TextWrapping="Wrap" />
+      </StackPanel>
+      <WrapPanel x:Name="DialogActions" Grid.Row="1" Orientation="Horizontal"
+                 HorizontalAlignment="Right" ItemsAlignment="End" ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="ContinueButton" Classes="danger" MinWidth="100"
+                Content="{DynamicResource Text.Cleanup.Slim.Ui.RestorePoint.ContinueWithout}" />
+        <Button x:Name="EnableButton" MinWidth="100"
+                Content="{DynamicResource Text.Cleanup.Slim.Ui.RestorePoint.EnableAndRetry}" />
+        <Button x:Name="AbortButton" MinWidth="100" IsCancel="True"
+                Content="{DynamicResource Text.Cleanup.Slim.Ui.RestorePoint.Abort}" />
+      </WrapPanel>
+    </Grid>
+  </Panel>
 </Window>

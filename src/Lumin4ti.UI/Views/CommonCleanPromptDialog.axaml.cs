@@ -13,13 +13,14 @@ namespace Lumin4ti.UI.Views;
 
 /// <summary>
 /// 削除の実行中に製品を閉じる判断を聞く、「通常」専用のモーダルダイアログ。実行中はメイン画面が処理中表示で
-/// 塞がれるため、インライン欄ではなく別ウィンドウにする。×で閉じた場合・所有ウィンドウが無い場合は安全側 (中止・強制終了しない) とする。
+/// 塞がれるため、インライン欄ではなく別ウィンドウにする。×・Esc で閉じた場合・所有ウィンドウが無い場合は安全側 (中止・強制終了しない) とする。
 /// </summary>
 public partial class CommonCleanPromptDialog : Window
 {
     public CommonCleanPromptDialog()
     {
         InitializeComponent();
+        DialogChrome.Attach(this);
     }
 
     /// <summary>押されたボタンの番号 (0 = 主、1 = 副、2 = 中止)。閉じられたら -1。</summary>
@@ -33,6 +34,8 @@ public partial class CommonCleanPromptDialog : Window
         {
             var index = i;
             all[i].IsVisible = i < buttons.Count;
+            // 末尾は常に安全側の選択 (中止・強制終了しない) なので Esc をそこへ割り当てる。
+            all[i].IsCancel = i == buttons.Count - 1;
             if (i < buttons.Count)
             {
                 all[i].Content = buttons[i];

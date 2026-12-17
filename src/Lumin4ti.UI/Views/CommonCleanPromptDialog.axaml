@@ -4,13 +4,23 @@
         Title="{DynamicResource Text.Cleanup.Confirm.Title}"
         Width="480" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner"
-        Background="{DynamicResource Brush.Window}">
-  <StackPanel Margin="20" Spacing="16">
-    <TextBlock x:Name="BodyText" TextWrapping="Wrap" />
-    <WrapPanel Orientation="Horizontal">
-      <Button x:Name="PrimaryButton" Classes="danger" Margin="0,0,8,8" />
-      <Button x:Name="SecondaryButton" Margin="0,0,8,8" />
-      <Button x:Name="AbortButton" Margin="0,0,8,8" />
-    </WrapPanel>
-  </StackPanel>
+        TransparencyLevelHint="AcrylicBlur"
+        Background="Transparent">
+  <Panel>
+    <ExperimentalAcrylicBorder IsHitTestVisible="False">
+      <ExperimentalAcrylicBorder.Material>
+        <ExperimentalAcrylicMaterial BackgroundSource="Digger" TintColor="{DynamicResource Color.Window}" />
+      </ExperimentalAcrylicBorder.Material>
+    </ExperimentalAcrylicBorder>
+    <Border Background="{DynamicResource Brush.Window}" IsHitTestVisible="False" Opacity="0.5" />
+    <Grid x:Name="DialogBody" RowDefinitions="Auto,Auto">
+      <TextBlock x:Name="BodyText" FontSize="14" Foreground="{DynamicResource Brush.FG1}" TextWrapping="Wrap" />
+      <WrapPanel x:Name="DialogActions" Grid.Row="1" Orientation="Horizontal"
+                 HorizontalAlignment="Right" ItemsAlignment="End" ItemSpacing="8" LineSpacing="8">
+        <Button x:Name="PrimaryButton" Classes="danger" MinWidth="100" />
+        <Button x:Name="SecondaryButton" MinWidth="100" />
+        <Button x:Name="AbortButton" MinWidth="100" />
+      </WrapPanel>
+    </Grid>
+  </Panel>
 </Window>

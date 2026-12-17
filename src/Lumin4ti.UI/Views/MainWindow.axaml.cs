@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     {
         _operationCoordinator = operationCoordinator;
         InitializeComponent();
+        AcrylicFallbackHelper.Attach(this);
         Closing += OnClosing;
         Activated += OnActivated;
         Closed += (_, _) => (DataContext as ViewModels.MainWindowViewModel)?.Dispose();

@@ -10,7 +10,7 @@ namespace Lumin4ti.UI.Views;
 
 /// <summary>
 /// 復元ポイントを利用できないときの判断 (続行・保護を有効にして再試行・中止) を聞く、スリム化専用のモーダルダイアログ。
-/// ×で閉じた場合は中止として扱う (安全側)。
+/// ×・Esc で閉じた場合は中止として扱う (安全側)。
 /// </summary>
 public partial class SlimRestorePointDialog : Window
 {
@@ -19,6 +19,7 @@ public partial class SlimRestorePointDialog : Window
     public SlimRestorePointDialog()
     {
         InitializeComponent();
+        DialogChrome.Attach(this);
         ContinueButton.Click += (_, _) => Choose(RestorePointDecision.ContinueWithout);
         EnableButton.Click += (_, _) => Choose(RestorePointDecision.EnableProtectionAndRetry);
         AbortButton.Click += (_, _) => Choose(RestorePointDecision.Abort);
