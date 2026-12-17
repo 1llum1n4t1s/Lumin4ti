@@ -184,10 +184,11 @@ function Assert-MsiVersion {
 }
 
 # ---- 定数 ----
-# リリースの再現性を保つため、vpk はリポジトリ内で明示的に固定する。
-# 更新時は公式 NuGet の安定版を確認し、-SkipUpload で署名成果物を検証してから変更する。
-$VpkVersion = '1.2.161'
-Write-Host "vpk 固定バージョン: $VpkVersion"
+# Velopack (vpk) は常に最新安定版を使う: NuGet から実行時に最新を解決して pin する
+$VpkVersion = (Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/vpk/index.json' -TimeoutSec 30).versions |
+    Where-Object { $_ -notmatch '-' } | Select-Object -Last 1
+if (-not $VpkVersion) { throw 'vpk の最新安定版バージョンの取得に失敗しました (NuGet API)' }
+Write-Host "vpk 最新安定版: $VpkVersion"
 $Bucket = 'lumin4ti-updates'
 $BaseUrl = 'https://lumin4ti.kagayoi.com'
 $AccountId = '10901bfadbf1005164774a7350082985'
@@ -247,9 +248,19 @@ Connect-Sigilune -SigiluneExe $Sigilune
 # 同梱ランタイムなど既に信頼済み署名のあるファイルは vpk 自身が飛ばす。
 $SignTemplate = "`"$Sigilune`" sign {{file}}"
 
-# vpk を固定バージョンで用意
-$vpkInstalled = (dotnet tool list --global | Select-String -SimpleMatch 'vpk') -match [regex]::Escape($VpkVersion)
-if (-not $vpkInstalled) {
+# Velopack ライブラリと vpk CLI の版が食い違うと nupkg・更新形式の互換が崩れる恐れがあるため、一致を照合する。
+$velopackNode = ([xml](Get-Content -LiteralPath (Join-Path $RepoRoot 'src\Lumin4ti.UI\Lumin4ti.UI.csproj') -Raw)).SelectSingleNode('//PackageReference[@Include="Velopack"]')
+$velopackLibraryVersion = if ($velopackNode) { $velopackNode.GetAttribute('Version') } else { $null }
+if (-not $velopackLibraryVersion) { throw 'Lumin4ti.UI.csproj から Velopack の PackageReference の版を取得できませんでした。' }
+if ($velopackLibraryVersion -ne $VpkVersion) {
+    throw "Velopack ライブラリ ($velopackLibraryVersion) と vpk 最新安定版 ($VpkVersion) の版が一致しません。Velopack ライブラリを最新安定版に更新してから再実行してください。"
+}
+
+# vpk を最新安定版で用意
+$installedVpk = dotnet tool list --global |
+    ForEach-Object { if ($_ -match '^vpk\s+(\S+)') { $Matches[1] } } |
+    Select-Object -First 1
+if ($installedVpk -ne $VpkVersion) {
     Write-Host "vpk $VpkVersion をインストールします..."
     dotnet tool uninstall --global vpk 2>$null | Out-Null
     Invoke-Native 'vpk のインストール' { dotnet tool install --global vpk --version $VpkVersion }
