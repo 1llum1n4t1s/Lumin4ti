@@ -380,7 +380,7 @@
           "Avalonia.Themes.Fluent": "[12.2.2, )",
           "CRDebugger.Avalonia": "[1.0.40, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "Lumin4ti.Core": "[1.1.0, )",
+          "Lumin4ti.Core": "[1.1.1, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",
           "Velopack": "[1.2.161, )",
           "VelopackUpdateDialog.Avalonia": "[1.0.28, )"
