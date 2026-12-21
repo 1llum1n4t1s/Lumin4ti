@@ -132,13 +132,6 @@ public sealed class RebootCacheCleanupTests
         }
     }
     private sealed class Progress(Action<string> action) : IProgress<string> { public void Report(string value) => action(value); }
-    private sealed class FailedSaveSettings : ISettingsService
-    {
-        public AppSettings Current { get; } = new();
-        public object SyncRoot { get; } = new();
-        public Task SaveAsync(CancellationToken ct = default) => Task.FromException(new IOException("settings save failure"));
-        public Task FlushAsync(CancellationToken ct = default) => Task.CompletedTask;
-    }
 
     private (RebootCacheCleanupService Service, Store Store, TaskRegistration Task, EnvironmentState Environment) Create(
         Func<RebootCleanupProfile, string[], CancellationToken, Task<MaintenanceActionResult>>? execute = null, Func<IDisposable?>? lease = null,
@@ -249,46 +242,25 @@ public sealed class RebootCacheCleanupTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task 起動時OFFを取消し再ONでも古い予約を復活させない(bool legacyExclusion)
-    {
-        var runs = 0;
-        var state = Create((_, _, _) => { runs++; return Task.FromResult(MaintenanceActionResult.Ok()); });
-        var icon = FileCleanupGroups.ShellCacheTargets[0];
-        await state.Service.QueueAsync([icon], [icon], default);
-        var preferences = new CleanupPreferences(state.Environment.Settings);
-        var key = legacyExclusion ? FileCleanupAction.DescribeTarget(icon) : "Windows Explorer";
-        preferences.SetTargetEnabled("cleanup-shell-cache", key, false);
-        state.Environment.IsBootAccount = true;
-        await state.Service.RunBootAsync();
-        Assert.AreEqual(0, runs);
-        preferences.SetTargetEnabled("cleanup-shell-cache", key, true);
-        await state.Service.RunBootAsync();
-        Assert.AreEqual(0, runs);
-        Assert.IsFalse(state.Task.Registered);
-    }
-
-    [TestMethod]
-    [DataRow(false)]
-    [DataRow(true)]
-    public async Task 部分OFFの履歴も結果保存前crashや再ONで復活させない(bool crashBeforeResult)
+    public async Task 前の試行が絞った対象は結果の有無にかかわらず次の試行で戻さない(bool crashBeforeResult)
     {
         var seen = new List<string[]>();
         var state = Create((_, ids, _) => { seen.Add(ids); return Task.FromResult(MaintenanceActionResult.Partial("locked")); });
         var icon = FileCleanupGroups.ShellCacheTargets[0];
         var font = FileCleanupGroups.ShellCacheTargets[2];
         await state.Service.QueueAsync([icon, font], [icon, font], default);
-        var preferences = new CleanupPreferences(state.Environment.Settings);
-        preferences.SetTargetEnabled("cleanup-shell-cache", "Windows Explorer", false);
         state.Environment.IsBootAccount = true;
-        if (crashBeforeResult) state.Store.FailWritePrefix = "result-";
         await state.Service.RunBootAsync();
-        Assert.IsTrue(state.Store.Files.Keys.Any(name => name.StartsWith("selection-", StringComparison.Ordinal)));
-        if (crashBeforeResult) Assert.IsFalse(state.Store.Files.Keys.Any(name => name.StartsWith("result-", StringComparison.Ordinal)));
-        state.Store.FailWritePrefix = null;
-        preferences.SetTargetEnabled("cleanup-shell-cache", "Windows Explorer", true);
+
+        // 旧版が除外に合わせて絞った履歴を再現する。
+        var selection = state.Store.Files.Keys.Single(name => name.StartsWith("selection-", StringComparison.Ordinal));
+        state.Store.Files[selection] = state.Store.Files[selection].Replace("\"user-icon-db\",", string.Empty, StringComparison.Ordinal);
+        if (crashBeforeResult)
+            state.Store.Files.Remove(state.Store.Files.Keys.Single(name => name.StartsWith("result-", StringComparison.Ordinal)));
         await state.Service.RunBootAsync();
-        Assert.AreEqual(2, seen.Count);
-        foreach (var ids in seen) CollectionAssert.AreEqual(new[] { "user-font" }, ids);
+
+        Assert.HasCount(2, seen);
+        CollectionAssert.AreEqual(new[] { "user-font" }, seen[1]);
     }
 
     [TestMethod]
@@ -753,25 +725,6 @@ public sealed class RebootCacheCleanupTests
     }
 
     [TestMethod]
-    public async Task 設定保存失敗でも今回全外しのsnapshotで以前の予約を取り消す()
-    {
-        var runs = 0;
-        var state = Create((_, _, _) => { runs++; return Task.FromResult(MaintenanceActionResult.Ok()); });
-        var icon = FileCleanupGroups.ShellCacheTargets[0];
-        await state.Service.QueueAsync([icon], [icon], default);
-        var preferences = new CleanupPreferences(new FailedSaveSettings());
-        var target = CleanupTarget.Contents(Path.Combine(_root, "unchecked"));
-        preferences.SetTargetEnabled("save-failed", FileCleanupAction.DescribeTarget(target), false);
-        await Assert.ThrowsAsync<IOException>(() => preferences.SaveAsync());
-        var action = new FileCleanupAction("save-failed", "test", "test", () => [target], scheduleBlockedForReboot: true,
-            preferences: preferences, rebootScheduler: state.Service);
-        await action.ExecuteAsync();
-        state.Environment.IsBootAccount = true;
-        await state.Service.RunBootAsync();
-        Assert.AreEqual(0, runs);
-    }
-
-    [TestMethod]
     [DoNotParallelize]
     [DataRow(false)]
     [DataRow(true)]
@@ -1017,8 +970,8 @@ public sealed class RebootCacheCleanupTests
     {
         var profile = new RebootCleanupProfile(Path.Combine(_root, "user"), Path.Combine(_root, "windows"));
         var targets = RebootCleanupTargets.Resolve(profile, ["user-icon-db", "system-font-db"]);
-        Assert.AreEqual(Path.Combine(profile.LocalAppData, "IconCache.db"), FileCleanupAction.DescribeTarget(targets[0]));
-        Assert.AreEqual(Path.Combine(profile.WindowsRoot, "System32", "FNTCACHE.DAT"), FileCleanupAction.DescribeTarget(targets[1]));
+        Assert.AreEqual(Path.Combine(profile.LocalAppData, "IconCache.db"), Path.Combine(targets[0].RawPath, targets[0].Pattern!));
+        Assert.AreEqual(Path.Combine(profile.WindowsRoot, "System32", "FNTCACHE.DAT"), Path.Combine(targets[1].RawPath, targets[1].Pattern!));
         Assert.IsFalse(RebootCleanupTargets.NeedsFontServices(["user-icon-db", "user-explorer"]));
         Assert.IsTrue(RebootCleanupTargets.NeedsFontServices(["user-font"]));
         Assert.ThrowsExactly<IOException>(() => RebootCleanupTargets.Resolve(profile, ["..\\outside"]));

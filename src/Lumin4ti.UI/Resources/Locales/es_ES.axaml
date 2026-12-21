@@ -199,8 +199,6 @@
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">Elimina duplicados y ordena en orden ascendente las entradas de las variables de entorno Path de usuario y de sistema.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Desactivar los procesos en segundo plano de Edge (ahorra 100–300 MB)</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Desc" xml:space="preserve">Desactiva mediante directivas el modo en segundo plano de Edge y Startup Boost. Si apenas usas Edge, puede liberar unos 100–300 MB de memoria. Edge puede tardar un poco más en iniciarse y las notificaciones de extensiones pueden dejar de llegar. Desactiva esta opción (OFF) para quitar las directivas y restaurar los valores predeterminados de Edge.</x:String>
-  <x:String x:Key="Text.CheckList.Targets" xml:space="preserve">Elegir qué se elimina</x:String>
-  <x:String x:Key="Text.CheckList.SaveFailed" xml:space="preserve">Falló el último guardado de esta selección (consulta el registro).</x:String>
   <!-- ===== Update dialog / operation status ===== -->
   <x:String x:Key="Text.UpdateDialog.Title" xml:space="preserve">Actualización</x:String>
   <x:String x:Key="Text.UpdateDialog.AvailableHeader" xml:space="preserve">Hay una nueva versión disponible</x:String>
@@ -223,8 +221,6 @@
   <x:String x:Key="Text.Version.Unavailable" xml:space="preserve">Versión no disponible</x:String>
   <x:String x:Key="Text.Settings.SaveFailed" xml:space="preserve">Falló el último guardado de los ajustes de idioma y actualizaciones (consulta el registro).</x:String>
   <x:String x:Key="Text.Settings.SaveSuppressed" xml:space="preserve">No se pudo leer la configuración. Se desactiva el guardado para proteger el archivo original. Los cambios solo se aplican durante esta sesión.</x:String>
-  <x:String x:Key="Text.CheckList.Empty" xml:space="preserve">No se encontraron elementos en la última comprobación.</x:String>
-  <x:String x:Key="Text.CheckList.RefreshHint" xml:space="preserve">Vuelve a abrir la lista para actualizarla. Al ejecutar la acción también se incluyen los elementos nuevos que no estén excluidos.</x:String>
   <x:String x:Key="Text.Processing.Title" xml:space="preserve">Procesando</x:String>
   <x:String x:Key="Text.Processing.Wait" xml:space="preserve">Espere a que finalice la operación.</x:String>
   <x:String x:Key="Text.Processing.Cancelling" xml:space="preserve">Espere a que finalicen la cancelación y la limpieza.</x:String>

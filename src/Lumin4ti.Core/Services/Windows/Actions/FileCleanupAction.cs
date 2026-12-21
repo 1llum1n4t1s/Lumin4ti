@@ -11,16 +11,13 @@ namespace Lumin4ti.Core.Services.Windows.Actions;
 /// 削除ロジックは <see cref="FileCleanupEngine"/> に集約している。
 /// </summary>
 [SupportedOSPlatform("windows")]
-public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
+public class FileCleanupAction : IMaintenanceAction
 {
     private readonly Func<IEnumerable<CleanupTarget>> _targetProvider;
     private readonly ICommandExecutor? _executor;
     private readonly IReadOnlyList<string> _servicesToStop;
     private readonly bool _scheduleBlockedForReboot;
     private readonly IRebootCacheCleanupScheduler? _rebootScheduler;
-    private readonly ICleanupPreferences? _preferences;
-    private readonly string _preferenceId;
-    private readonly Func<CleanupTarget, string> _checkListKeySelector;
     private readonly Func<ICommandExecutor, IReadOnlyList<string>, IProgress<string>?, CancellationToken, Task<ServiceSuspension>> _suspendServices;
 
     /// <param name="id">項目 Id (ローカライズキーの基点)。</param>
@@ -32,14 +29,7 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
     /// <param name="requiresReboot">反映に再起動が必要か。</param>
     /// <param name="affectsExplorer">シェルの再起動が必要か。</param>
     /// <param name="scheduleBlockedForReboot">使用中のファイルを再起動時削除として予約するか。</param>
-    /// <param name="preferences">利用者が外した対象を除くための設定 (null なら全対象を消す)。</param>
-    /// <param name="checkListKeySelector">
-    /// チェックリストの粒度。既定は対象 1 件 = 1 チェックだが、上位のまとまりを返して件数を畳める。
-    /// </param>
     /// <param name="category">項目を置くカテゴリ。</param>
-    /// <param name="preferenceId">
-    /// 対象の除外設定を保存する項目 Id (省略時は <paramref name="id"/>)。項目を分けても以前の除外を引き継ぐために使う。
-    /// </param>
     public FileCleanupAction(
         string id,
         string label,
@@ -50,12 +40,9 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
         bool requiresReboot = false,
         bool affectsExplorer = false,
         bool scheduleBlockedForReboot = false,
-        ICleanupPreferences? preferences = null,
-        Func<CleanupTarget, string>? checkListKeySelector = null,
         Func<ICommandExecutor, IReadOnlyList<string>, IProgress<string>?, CancellationToken, Task<ServiceSuspension>>? suspendServices = null,
         IRebootCacheCleanupScheduler? rebootScheduler = null,
-        CommandCategory category = CommandCategory.Repair,
-        string? preferenceId = null)
+        CommandCategory category = CommandCategory.Repair)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
@@ -70,7 +57,6 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
 
         Id = id;
         Category = category;
-        _preferenceId = preferenceId ?? id;
         Label = label;
         Description = description;
         _targetProvider = targetProvider;
@@ -79,34 +65,10 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
         AffectsExplorer = affectsExplorer;
         _scheduleBlockedForReboot = scheduleBlockedForReboot;
         _rebootScheduler = rebootScheduler;
-        _preferences = preferences;
-        _checkListKeySelector = checkListKeySelector ?? DescribeTarget;
         _suspendServices = suspendServices ?? WindowsServiceControl.SuspendAsync;
     }
 
-    /// <summary>
-    /// 対象 1 件を一意に表す文字列。設定への保存キーと画面表示を兼ねるため、
-    /// パターン指定は「フォルダ + パターン」まで含めて別対象として区別する
-    /// (同じフォルダに対する複数パターンを 1 つのチェックに潰さない)。
-    /// </summary>
-    public static string DescribeTarget(CleanupTarget target)
-    {
-        ArgumentNullException.ThrowIfNull(target);
-
-        return target.Kind switch
-        {
-            CleanupTargetKind.Files => $@"{target.RawPath.TrimEnd('\\')}\{target.Pattern}",
-            _ => target.RawPath,
-        };
-    }
-
-    /// <summary>設定で外されたものを含む、この項目が扱う全対象。</summary>
-    public IReadOnlyList<CleanupTarget> EnumerateAllTargets() => [.. _targetProvider()];
-
-    /// <summary>実際に削除する対象 (利用者が外したものを除く)。</summary>
-    public IReadOnlyList<CleanupTarget> EnumerateSelectedTargets() => EnumerateSelectedTargets(CancellationToken.None);
-
-    private IReadOnlyList<CleanupTarget> EnumerateSelectedTargets(CancellationToken ct)
+    private IReadOnlyList<CleanupTarget> EnumerateTargets(CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         var targets = new List<CleanupTarget>();
@@ -124,64 +86,7 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
         }
 
         ct.ThrowIfCancellationRequested();
-        var selectedGroups = targets
-            .GroupBy(_checkListKeySelector, StringComparer.OrdinalIgnoreCase)
-            .Where(group => group.All(IsTargetSelected))
-            .Select(group => group.Key)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-        // 画面は group.All(IsTargetSelected) で 1 行へ畳んでいるため、旧パス単位の除外が
-        // 1 件でも残るグループは実行時も全体を外す。表示が OFF なのに一部だけ消す状態を作らない。
-        return [.. targets.Where(target => selectedGroups.Contains(_checkListKeySelector(target)))];
-    }
-
-    /// <summary>この対象がチェックリストのどの行に属するか。</summary>
-    public string GetCheckListKey(CleanupTarget target) => _checkListKeySelector(target);
-
-    private bool IsTargetSelected(CleanupTarget target) =>
-        _preferences is null ||
-        (_preferences.IsTargetEnabled(_preferenceId, _checkListKeySelector(target)) &&
-         _preferences.IsTargetEnabled(_preferenceId, DescribeTarget(target)));
-
-    public string CheckListCaption => "削除する対象を選ぶ";
-
-    /// <summary>見出しは全グループ共通なので、項目ごとに翻訳キーを増やさず 1 つを共有する。</summary>
-    public string CheckListCaptionKey => "CheckList.Targets";
-
-    public IReadOnlyList<MaintenanceCheckListEntry> GetCheckListEntries() =>
-    [
-        .. EnumerateAllTargets()
-            .GroupBy(_checkListKeySelector, StringComparer.OrdinalIgnoreCase)
-            .Where(group => group.Any(FileCleanupEngine.HasCleanupCandidates))
-            .Select(group => new MaintenanceCheckListEntry(
-                group.Key,
-                group.Key,
-                group.All(IsTargetSelected))),
-    ];
-
-    public async Task SetCheckListEntrySelectedAsync(string value, bool selected, CancellationToken ct = default)
-    {
-        if (_preferences is null)
-        {
-            return;
-        }
-
-        _preferences.SetTargetEnabled(_preferenceId, value, selected);
-
-        // 以前は対象パス単位で保存していた項目も、現在はブラウザ／アプリ／用途単位に畳める。
-        // グループを明示的に操作した時点で、その配下に残る旧形式の除外値を消し、
-        // 画面のチェック状態と実際の削除対象が一致するようにする。
-        foreach (var target in EnumerateAllTargets().Where(t =>
-                     string.Equals(_checkListKeySelector(t), value, StringComparison.OrdinalIgnoreCase)))
-        {
-            var legacyKey = DescribeTarget(target);
-            if (!string.Equals(legacyKey, value, StringComparison.OrdinalIgnoreCase))
-            {
-                _preferences.SetTargetEnabled(_preferenceId, legacyKey, enabled: true);
-            }
-        }
-
-        await _preferences.SaveAsync(ct);
+        return targets;
     }
 
     public string Id { get; }
@@ -212,7 +117,7 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
         try
         {
             // 探索中の取消も旧予約を解除する補償経路へ通す。未取得の snapshot は空とする。
-            targets = await Task.Run(() => EnumerateSelectedTargets(ct), ct);
+            targets = await Task.Run(() => EnumerateTargets(ct), ct);
             ct.ThrowIfCancellationRequested();
             if (targets.Count > 0 && _servicesToStop.Count > 0)
             {
@@ -240,7 +145,7 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
             }
         }
 
-        // 補償を完了してから予約を更新する。失敗・取消でも古い未選択対象を残さない。
+        // 補償を完了してから予約を更新する。失敗・取消でも古い予約対象を残さない。
         var canceled = ct.IsCancellationRequested || operationFailure?.SourceException is OperationCanceledException;
         if (canceled && operationFailure is null) operationFailure = ExceptionDispatchInfo.Capture(new OperationCanceledException(ct));
         var queue = await ReconcileRebootQueueAsync(targets, canceled ? [] : outcome?.BlockedTargets ?? [], CancellationToken.None);
@@ -273,8 +178,8 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
 
         if (targets.Count == 0)
         {
-            LoggerBootstrap.Log.Info($"{Id}: 対象が 1 件も選ばれていないため何もしませんでした");
-            var detail = "  - 対象が選ばれていないため、何も削除しませんでした" +
+            LoggerBootstrap.Log.Info($"{Id}: 対象が 1 件も無いため何もしませんでした");
+            var detail = "  - 削除する対象が無いため、何も削除しませんでした" +
                 (string.IsNullOrEmpty(queue?.Detail) ? string.Empty : Environment.NewLine + "  - " + queue.Detail);
             return queue is { Success: false } ? MaintenanceActionResult.Fail(detail) : MaintenanceActionResult.Ok(detail);
         }

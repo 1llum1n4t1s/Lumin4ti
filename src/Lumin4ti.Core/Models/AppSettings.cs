@@ -16,11 +16,7 @@ public sealed class AppSettings
     /// <summary>「このバージョンをスキップ」で保存した更新タグ。以降この版の自動更新通知を出さない。</summary>
     public string? IgnoreUpdateTag { get; set; }
 
-    /// <summary>
-    /// 削除対象からの除外 (キー = 項目 Id、値 = 未展開のパス)。
-    /// 「有効なもの」ではなく「外したもの」を保存することで、更新で対象が増えても
-    /// 既存の設定ファイルがそれを黙って無効化しない。
-    /// </summary>
+    /// <summary>旧版の削除カードで外した対象。新クリーンアップ画面への移行と旧版への戻しのために保持する。</summary>
     public Dictionary<string, List<string>> CleanupExclusions { get; set; } = [];
 
     /// <summary>

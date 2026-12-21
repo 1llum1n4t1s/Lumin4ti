@@ -12,7 +12,7 @@ public sealed record RebootCleanupQueueResult(bool Success, int PendingTargets, 
 
 public interface IRebootCacheCleanupScheduler
 {
-    // 呼出し元はメンテナンス lease を保持する。選択0件・今回失敗0件でも最新意図を反映する。
+    // 呼出し元はメンテナンス lease を保持する。対象0件・今回失敗0件でも最新の結果を反映する。
     Task<RebootCleanupQueueResult> QueueAsync(IReadOnlyList<CleanupTarget> selected, IReadOnlyList<CleanupTarget> blocked, CancellationToken ct);
 }
 
@@ -155,15 +155,15 @@ public sealed class RebootCacheCleanupService : IRebootCacheCleanupScheduler
             WriteRequestAndConfirm(request);
             committed = true;
             committedPending = pending.Length;
-            foreach (var earlier in old.Where(item => !IsTerminal(item))) Finish(earlier, 0, true, "新しい選択により以前の予約を取り消しました");
+            foreach (var earlier in old.Where(item => !IsTerminal(item))) Finish(earlier, 0, true, "新しい実行により以前の予約を取り消しました");
             if (pending.Length == 0)
             {
-                Finish(request, 0, true, "今回の選択・処理結果により起動時の削除予約を取り消しました");
+                Finish(request, 0, true, "今回の処理結果により起動時の削除予約を取り消しました");
                 RemoveTaskIfIdle(ReadRequests());
             }
             return new(true, pending.Length, pending.Length > 0
                 ? $"使用中のキャッシュ {pending.Length} 種を次回の Windows 起動時に同じ利用者で再列挙します（最大3回・7日間）。ロック中の項目は保持します"
-                : "以前の起動時の削除予約を今回の選択に合わせて取り消しました");
+                : "以前の起動時の削除予約を今回の処理結果に合わせて取り消しました");
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) when (IsFailure(ex))
@@ -197,7 +197,7 @@ public sealed class RebootCacheCleanupService : IRebootCacheCleanupScheduler
             {
                 if (IsTerminal(request)) continue;
                 if (requests.Any(other => other.UserSid == request.UserSid && other.Generation > request.Generation))
-                { Finish(request, 0, true, "新しい選択で取り消された予約です"); continue; }
+                { Finish(request, 0, true, "新しい実行で取り消された予約です"); continue; }
                 if (EffectivePending(request).Length == 0) { Finish(request, 0, true, "削除予約は取り消されています"); continue; }
                 var attempts = StartedCount(request);
                 if (request.Expires <= _environment.UtcNow || attempts >= MaxAttempts)
@@ -211,12 +211,10 @@ public sealed class RebootCacheCleanupService : IRebootCacheCleanupScheduler
                     var profile = _environment.GetProfile(request.UserSid); // SYSTEM の settings/env では再構成しない。
                     var settings = _environment.LoadSettings(profile);
                     if (settings.LoadStatus != SettingsLoadStatus.Loaded) throw new IOException("現在の利用者設定を正常に読み込めないため削除しません。");
-                    var selection = new FileCleanupAction("cleanup-shell-cache", "キャッシュ", "キャッシュ", () => FileCleanupGroups.ShellCacheTargets,
-                        preferences: new CleanupPreferences(settings), checkListKeySelector: FileCleanupGroups.GetShellCacheGroupName);
-                    var currentIds = RebootCleanupTargets.GetIds(selection.EnumerateSelectedTargets());
+                    var currentIds = RebootCleanupTargets.GetIds(FileCleanupGroups.ShellCacheTargets);
                     var allowed = EffectivePending(request).Intersect(request.Selected, StringComparer.Ordinal).Intersect(currentIds, StringComparer.Ordinal).ToArray();
                     Write(SelectionName(request.Id, attempt), new RebootCleanupSelection(Schema, request.Id, attempt, allowed));
-                    result = allowed.Length == 0 ? MaintenanceActionResult.Ok("現在 OFF の対象を取り消しました") :
+                    result = allowed.Length == 0 ? MaintenanceActionResult.Ok("起動時に削除する対象はありません") :
                         await _execute(profile, allowed, ct).ConfigureAwait(false);
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)

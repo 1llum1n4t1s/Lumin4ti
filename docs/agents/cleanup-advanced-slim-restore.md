@@ -19,6 +19,6 @@
 ## その他タブに残る項目
 
 - クリーンアップの「その他」タブに残るのは SSD の最適化 (`ssd-trim`) だけ。不具合解消が目的の削除はクリーンアップに置かず、修復カテゴリのカードにする。
-- `cleanup-shell-cache`（アイコン・サムネイル・フォントキャッシュ）と `cleanup-os-index`（検索インデックス）は修復カテゴリの旧カードのまま残す。`ShellCacheTargets`、項目 ID、`CleanupExclusions`、起動時再試行（[workflow.md](workflow.md)）を変えない。Prefetch はパフォーマンスの `prefetch-reset` に分け、`CleanupExclusions` は `cleanup-os-index` のものを引き継ぐ。
+- `cleanup-shell-cache`（アイコン・サムネイル・フォントキャッシュ）と `cleanup-os-index`（検索インデックス）は修復カテゴリの旧カードのまま残す。`ShellCacheTargets`、項目 ID、起動時再試行（[workflow.md](workflow.md)）を変えない。Prefetch はパフォーマンスの `prefetch-reset` に分ける。これらのカードは対象を選ばせず全対象を消し、旧 `CleanupExclusions` は読まない（移行と旧版への戻しのために値は保持する）。
 - Windows のイベントログ、Defender の検出履歴、GPU 設定、アプリのパッケージ登録、WinSxS の旧コンポーネントは規則データで扱わない。スタートアップ登録とファイル関連付けは旧アクション `remove-broken-startup`・`remove-dead-associations` を撤去し、レジストリタブ（[registry-cleaner-guards.md](registry-cleaner-guards.md)）が担う。`StartupCommandParser` は共有のため残す。
 - 無効なショートカット・無効なタスクは `ShellLinkReader` と同じ確定欠損の基準で扱い、PIDL のみ・広告型のショートカットと `\Microsoft\` 配下のタスクは保持する。

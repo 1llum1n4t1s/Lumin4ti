@@ -199,8 +199,6 @@
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">將使用者與系統 Path 環境變數的項目去除重複並依遞增排序。</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">停用 Edge 背景處理程序（節省 100–300 MB）</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Desc" xml:space="preserve">透過原則停用 Edge 背景模式與 Startup Boost。若很少使用 Edge，可釋放約 100–300 MB 記憶體。Edge 啟動可能稍慢，擴充功能通知也可能停止。將此項設為 OFF 可移除原則並還原 Edge 預設值。</x:String>
-  <x:String x:Key="Text.CheckList.Targets" xml:space="preserve">選擇要刪除的對象</x:String>
-  <x:String x:Key="Text.CheckList.SaveFailed" xml:space="preserve">上次儲存此選擇失敗（請查看記錄）。</x:String>
   <!-- ===== Update dialog / operation status ===== -->
   <x:String x:Key="Text.UpdateDialog.Title" xml:space="preserve">更新</x:String>
   <x:String x:Key="Text.UpdateDialog.AvailableHeader" xml:space="preserve">有新版本可用</x:String>
@@ -223,8 +221,6 @@
   <x:String x:Key="Text.Version.Unavailable" xml:space="preserve">無法取得版本</x:String>
   <x:String x:Key="Text.Settings.SaveFailed" xml:space="preserve">上次儲存語言與更新設定失敗（請查看記錄）。</x:String>
   <x:String x:Key="Text.Settings.SaveSuppressed" xml:space="preserve">無法讀取設定。為保護原始檔案，已停止儲存。變更僅在本次執行期間有效。</x:String>
-  <x:String x:Key="Text.CheckList.Empty" xml:space="preserve">上次檢查時未找到目標。</x:String>
-  <x:String x:Key="Text.CheckList.RefreshHint" xml:space="preserve">重新開啟清單即可更新。執行時也會包含未被排除的新目標。</x:String>
   <x:String x:Key="Text.Processing.Title" xml:space="preserve">處理中</x:String>
   <x:String x:Key="Text.Processing.Wait" xml:space="preserve">請等待操作完成。</x:String>
   <x:String x:Key="Text.Processing.Cancelling" xml:space="preserve">請等待取消及清理完成。</x:String>

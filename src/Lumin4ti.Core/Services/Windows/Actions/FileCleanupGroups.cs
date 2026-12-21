@@ -17,15 +17,14 @@ public static class FileCleanupGroups
     /// <summary>修復カテゴリへ登録するグループ (この順に画面へ並ぶ)。</summary>
     public static IEnumerable<IMaintenanceItem> CreateAll(
         ICommandExecutor executor,
-        ICleanupPreferences? preferences = null,
         IRebootCacheCleanupScheduler? rebootScheduler = null)
     {
         ArgumentNullException.ThrowIfNull(executor);
 
         return
         [
-            CreateShellCache(executor, preferences, rebootScheduler),
-            CreateSearchIndex(executor, preferences),
+            CreateShellCache(executor, rebootScheduler),
+            CreateSearchIndex(executor),
         ];
     }
 
@@ -40,16 +39,10 @@ public static class FileCleanupGroups
         CleanupTarget.Files(@"%SystemRoot%\System32", "FNTCACHE.DAT"),
     ];
 
-    internal static string GetShellCacheGroupName(CleanupTarget target) =>
-        target.RawPath.Contains(@"\Microsoft\Windows\Explorer", StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(target.Pattern, "IconCache.db", StringComparison.OrdinalIgnoreCase)
-            ? "Windows Explorer"
-            : "Windows Font Cache";
-
     /// <summary>フォントキャッシュのファイルはフォントサービスが常時開いている。</summary>
     internal static readonly string[] ShellCacheServices = ["FontCache", "FontCache3.0.0.0"];
 
-    internal static FileCleanupAction CreateShellCache(ICommandExecutor executor, ICleanupPreferences? preferences = null,
+    internal static FileCleanupAction CreateShellCache(ICommandExecutor executor,
         IRebootCacheCleanupScheduler? rebootScheduler = null) => new(
         id: "cleanup-shell-cache",
         label: "アイコン・サムネイル・フォントのキャッシュを再構築",
@@ -63,17 +56,9 @@ public static class FileCleanupGroups
         servicesToStop: ShellCacheServices,
         requiresReboot: true,
         scheduleBlockedForReboot: true,
-        preferences: preferences,
-        checkListKeySelector: GetShellCacheGroupName,
         rebootScheduler: rebootScheduler ?? new RebootCacheCleanupService(executor));
 
     // ═══ 検索インデックス・先読みデータ ═══
-
-    /// <summary>
-    /// 検索インデックスと Prefetch を 1 項目で扱っていたときの項目 Id。検索インデックスはこの Id を引き継ぎ、
-    /// Prefetch の除外設定もこの Id の下に保存し続ける (利用者が外した対象を外したままにする)。
-    /// </summary>
-    private const string SearchIndexId = "cleanup-os-index";
 
     internal static readonly CleanupTarget[] SearchIndexTargets =
     [
@@ -90,8 +75,8 @@ public static class FileCleanupGroups
     /// <summary>削除の間だけ止める。停止・無効の SysMain は開始しない (WindowsServiceControl.SuspendAsync は停止させたサービスだけを再開する)。</summary>
     internal static readonly string[] PrefetchServices = ["SysMain"];
 
-    internal static FileCleanupAction CreateSearchIndex(ICommandExecutor executor, ICleanupPreferences? preferences = null) => new(
-        id: SearchIndexId,
+    internal static FileCleanupAction CreateSearchIndex(ICommandExecutor executor) => new(
+        id: "cleanup-os-index",
         label: "検索インデックスを削除して再構築",
         description:
             "エクスプローラーの検索インデックスを削除し、Windows に作り直させます。" +
@@ -99,11 +84,9 @@ public static class FileCleanupGroups
             "再構築が終わるまでの数十分〜数時間は検索が使いにくくなり、その間バックグラウンドの CPU 使用率が上がります。",
         targetProvider: () => SearchIndexTargets,
         executor: executor,
-        servicesToStop: SearchIndexServices,
-        preferences: preferences,
-        checkListKeySelector: static _ => "Windows Search");
+        servicesToStop: SearchIndexServices);
 
-    internal static FileCleanupAction CreatePrefetch(ICommandExecutor executor, ICleanupPreferences? preferences = null) => new(
+    internal static FileCleanupAction CreatePrefetch(ICommandExecutor executor) => new(
         id: "prefetch-reset",
         label: "Prefetch データを削除して作り直す",
         description:
@@ -113,8 +96,5 @@ public static class FileCleanupGroups
         targetProvider: () => PrefetchTargets,
         executor: executor,
         servicesToStop: PrefetchServices,
-        preferences: preferences,
-        checkListKeySelector: static _ => "Prefetch",
-        category: CommandCategory.Performance,
-        preferenceId: SearchIndexId);
+        category: CommandCategory.Performance);
 }

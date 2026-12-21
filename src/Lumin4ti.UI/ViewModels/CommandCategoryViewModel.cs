@@ -427,10 +427,6 @@ public partial class CommandCategoryViewModel : ObservableObject
 
             var restart = await RestartExplorerIfNeededAsync(item, result);
             result = restart.Result;
-            if (result.Status != MaintenanceActionStatus.Canceled && !activeOperation.Token.IsCancellationRequested)
-            {
-                item.RefreshCheckListEntries();
-            }
             // 束ねたトグルは途中でキャンセル・失敗しても一部が変わっているため、結果にかかわらず実状態を読み直す。
             await ReloadBundledItemsAsync(item);
             LogOperationFinished(item, operationName, result, startedAt);

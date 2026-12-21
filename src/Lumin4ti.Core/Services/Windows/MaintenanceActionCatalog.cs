@@ -18,15 +18,14 @@ public sealed class MaintenanceActionCatalog
 
     internal MaintenanceActionCatalog(IReadOnlyList<IMaintenanceItem> items) => Items = items;
 
-    public MaintenanceActionCatalog(ICommandExecutor executor, ICleanupPreferences? preferences = null, IRebootCacheCleanupScheduler? rebootScheduler = null)
-        : this(executor, new UnelevatedCommandExecutor(), preferences, rebootScheduler)
+    public MaintenanceActionCatalog(ICommandExecutor executor, IRebootCacheCleanupScheduler? rebootScheduler = null)
+        : this(executor, new UnelevatedCommandExecutor(), rebootScheduler)
     {
     }
 
     internal MaintenanceActionCatalog(
         ICommandExecutor executor,
         IUnelevatedCommandExecutor unelevatedExecutor,
-        ICleanupPreferences? preferences = null,
         IRebootCacheCleanupScheduler? rebootScheduler = null)
     {
         // 「おまかせ高速化設定」が束ねるトグルは、下の一覧に載せる同じインスタンスを使う。
@@ -112,7 +111,7 @@ public sealed class MaintenanceActionCatalog
             shellFolderRepair,
             trayIconReset,
             // アイコン・サムネイル・フォントのキャッシュと検索インデックスは容量ではなく不具合の解消が目的。
-            .. FileCleanupGroups.CreateAll(executor, preferences, rebootScheduler),
+            .. FileCleanupGroups.CreateAll(executor, rebootScheduler),
             new DnsCacheRepairAction(executor),
             InvalidReferenceRepairAction.Shortcuts(),
             InvalidReferenceRepairAction.ScheduledTasks(),
@@ -132,7 +131,7 @@ public sealed class MaintenanceActionCatalog
             new SysMainServiceToggle(executor),
             // MMAgent (メモリ管理) は SysMain の子項目。機能ごとに個別トグルで ON = 機能有効 / OFF = 機能無効 (推奨値は各説明を参照)
             .. mmAgentItems,
-            FileCleanupGroups.CreatePrefetch(executor, preferences),
+            FileCleanupGroups.CreatePrefetch(executor),
             pagingExecutiveReset,
             new VirtualizationSecurityToggle(executor),
             uwpBackground,

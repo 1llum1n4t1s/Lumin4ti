@@ -199,8 +199,6 @@
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">Inaalis ang mga duplicate at inaayos sa pataas na pagkakasunod ang mga entry ng user at system na Path environment variable.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">I-disable ang mga background process ng Edge (makatipid ng 100–300 MB)</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Desc" xml:space="preserve">Dini-disable sa pamamagitan ng policy ang Edge background mode at Startup Boost. Kung bihira mong gamitin ang Edge, maaari itong magpalaya ng humigit-kumulang 100–300 MB na memory. Maaaring bahagyang bumagal ang pagbukas ng Edge at mawala ang mga notification ng extension. I-OFF ito para alisin ang mga policy at ibalik ang mga default ng Edge.</x:String>
-  <x:String x:Key="Text.CheckList.Targets" xml:space="preserve">Piliin kung ano ang buburahin</x:String>
-  <x:String x:Key="Text.CheckList.SaveFailed" xml:space="preserve">Nabigo ang huling pag-save ng pagpiling ito (tingnan ang log).</x:String>
   <!-- ===== Update dialog / operation status ===== -->
   <x:String x:Key="Text.UpdateDialog.Title" xml:space="preserve">Update</x:String>
   <x:String x:Key="Text.UpdateDialog.AvailableHeader" xml:space="preserve">May bagong bersyon</x:String>
@@ -223,8 +221,6 @@
   <x:String x:Key="Text.Version.Unavailable" xml:space="preserve">Hindi makuha ang bersyon</x:String>
   <x:String x:Key="Text.Settings.SaveFailed" xml:space="preserve">Nabigo ang huling pag-save ng mga setting ng wika at update (tingnan ang log).</x:String>
   <x:String x:Key="Text.Settings.SaveSuppressed" xml:space="preserve">Hindi mabasa ang settings. Naka-disable ang pag-save para protektahan ang orihinal na file. Sa session na ito lang may bisa ang mga pagbabago.</x:String>
-  <x:String x:Key="Text.CheckList.Empty" xml:space="preserve">Walang nakitang target noong huling pagsusuri.</x:String>
-  <x:String x:Key="Text.CheckList.RefreshHint" xml:space="preserve">Buksan muli ang listahan upang i-refresh ito. Kasama rin ang mga bagong nahanap na target na hindi ibinukod kapag pinatakbo ang aksyon.</x:String>
   <x:String x:Key="Text.Processing.Title" xml:space="preserve">Pinoproseso</x:String>
   <x:String x:Key="Text.Processing.Wait" xml:space="preserve">Hintaying matapos ang operasyon.</x:String>
   <x:String x:Key="Text.Processing.Cancelling" xml:space="preserve">Hintaying matapos ang pagkansela at paglilinis.</x:String>

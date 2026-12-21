@@ -199,8 +199,6 @@
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">사용자 및 시스템 Path 환경 변수의 항목을 중복 제거하고 오름차순으로 정렬합니다.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Edge 백그라운드 프로세스 끄기(100~300 MB 절약)</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Desc" xml:space="preserve">정책으로 Edge 백그라운드 모드와 Startup Boost를 비활성화합니다. Edge를 거의 사용하지 않는다면 약 100~300 MB의 메모리를 확보할 수 있습니다. Edge 시작이 조금 느려지고 확장 프로그램 알림이 중단될 수 있습니다. OFF로 전환하면 정책을 제거하고 Edge 기본값으로 복원합니다.</x:String>
-  <x:String x:Key="Text.CheckList.Targets" xml:space="preserve">삭제할 대상 선택</x:String>
-  <x:String x:Key="Text.CheckList.SaveFailed" xml:space="preserve">이 선택의 마지막 저장에 실패했습니다(로그를 확인하세요).</x:String>
   <!-- ===== Update dialog / operation status ===== -->
   <x:String x:Key="Text.UpdateDialog.Title" xml:space="preserve">업데이트</x:String>
   <x:String x:Key="Text.UpdateDialog.AvailableHeader" xml:space="preserve">새 버전이 있습니다</x:String>
@@ -223,8 +221,6 @@
   <x:String x:Key="Text.Version.Unavailable" xml:space="preserve">버전을 가져올 수 없습니다</x:String>
   <x:String x:Key="Text.Settings.SaveFailed" xml:space="preserve">언어 및 업데이트 설정의 마지막 저장에 실패했습니다(로그를 확인하세요).</x:String>
   <x:String x:Key="Text.Settings.SaveSuppressed" xml:space="preserve">설정을 읽을 수 없습니다. 원본 파일을 보호하기 위해 저장을 중지합니다. 변경 사항은 이번 실행 중에만 적용됩니다.</x:String>
-  <x:String x:Key="Text.CheckList.Empty" xml:space="preserve">마지막 확인에서 대상을 찾지 못했습니다.</x:String>
-  <x:String x:Key="Text.CheckList.RefreshHint" xml:space="preserve">목록을 다시 열면 업데이트됩니다. 실행 시 제외되지 않은 새 대상도 포함됩니다.</x:String>
   <x:String x:Key="Text.Processing.Title" xml:space="preserve">처리 중</x:String>
   <x:String x:Key="Text.Processing.Wait" xml:space="preserve">작업이 완료될 때까지 기다려 주세요.</x:String>
   <x:String x:Key="Text.Processing.Cancelling" xml:space="preserve">취소 및 정리 작업이 완료될 때까지 기다려 주세요.</x:String>

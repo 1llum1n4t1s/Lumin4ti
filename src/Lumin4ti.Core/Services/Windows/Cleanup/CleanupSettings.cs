@@ -98,7 +98,7 @@ internal static class CleanupSettingsMigration
 {
     /// <summary>
     /// 設定を現在の形式へ移す (読み込み時に1回)。旧除外に当たる規則を override=false にする。
-    /// <c>CleanupExclusions</c> 自体は、旧カード (cleanup-shell-cache) と旧版への戻しのため残す。
+    /// <c>CleanupExclusions</c> 自体は旧版への戻しのため残す。
     /// </summary>
     /// <returns>移行を実行したか。</returns>
     public static bool Apply(AppSettings settings, IEnumerable<CleanupRule> rules)

@@ -199,8 +199,6 @@
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">Видаляє дублікати та сортує за зростанням записи користувацької та системної змінних середовища Path.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Вимкнути фонові процеси Edge (заощадження 100–300 MB)</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Desc" xml:space="preserve">Вимикає політиками фоновий режим Edge і Startup Boost. Якщо ви рідко користуєтеся Edge, це може звільнити близько 100–300 MB пам’яті. Edge може запускатися трохи повільніше, а сповіщення розширень можуть перестати надходити. Переведіть цей параметр у стан ВИМК, щоб видалити політики й відновити типові значення Edge.</x:String>
-  <x:String x:Key="Text.CheckList.Targets" xml:space="preserve">Виберіть, що видаляти</x:String>
-  <x:String x:Key="Text.CheckList.SaveFailed" xml:space="preserve">Останнє збереження цього вибору не вдалося (див. журнал).</x:String>
   <!-- ===== Update dialog / operation status ===== -->
   <x:String x:Key="Text.UpdateDialog.Title" xml:space="preserve">Оновлення</x:String>
   <x:String x:Key="Text.UpdateDialog.AvailableHeader" xml:space="preserve">Доступна нова версія</x:String>
@@ -223,8 +221,6 @@
   <x:String x:Key="Text.Version.Unavailable" xml:space="preserve">Версія недоступна</x:String>
   <x:String x:Key="Text.Settings.SaveFailed" xml:space="preserve">Останнє збереження налаштувань мови й оновлення не вдалося (див. журнал).</x:String>
   <x:String x:Key="Text.Settings.SaveSuppressed" xml:space="preserve">Не вдалося прочитати налаштування. Збереження вимкнено для захисту оригінального файлу. Зміни діють лише в цьому сеансі.</x:String>
-  <x:String x:Key="Text.CheckList.Empty" xml:space="preserve">Під час останньої перевірки об’єктів не знайдено.</x:String>
-  <x:String x:Key="Text.CheckList.RefreshHint" xml:space="preserve">Відкрийте список знову, щоб оновити його. Під час виконання також враховуються нові об’єкти, не виключені з обробки.</x:String>
   <x:String x:Key="Text.Processing.Title" xml:space="preserve">Обробка</x:String>
   <x:String x:Key="Text.Processing.Wait" xml:space="preserve">Дочекайтеся завершення операції.</x:String>
   <x:String x:Key="Text.Processing.Cancelling" xml:space="preserve">Дочекайтеся завершення скасування та очищення.</x:String>

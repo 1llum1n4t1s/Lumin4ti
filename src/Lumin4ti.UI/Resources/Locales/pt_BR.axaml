@@ -199,8 +199,6 @@
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">Remove duplicatas e ordena em ordem crescente as entradas das variáveis de ambiente Path de usuário e de sistema.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Desativar processos do Edge em segundo plano (economiza 100–300 MB)</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Desc" xml:space="preserve">Desativa por política o modo em segundo plano do Edge e o Startup Boost. Se você raramente usa o Edge, isso pode liberar cerca de 100–300 MB de memória. O Edge pode iniciar um pouco mais devagar e as notificações das extensões podem parar. Coloque esta opção em OFF para remover as políticas e restaurar os padrões do Edge.</x:String>
-  <x:String x:Key="Text.CheckList.Targets" xml:space="preserve">Escolher o que será excluído</x:String>
-  <x:String x:Key="Text.CheckList.SaveFailed" xml:space="preserve">O último salvamento desta seleção falhou (consulte o log).</x:String>
   <!-- ===== Update dialog / operation status ===== -->
   <x:String x:Key="Text.UpdateDialog.Title" xml:space="preserve">Atualização</x:String>
   <x:String x:Key="Text.UpdateDialog.AvailableHeader" xml:space="preserve">Uma nova versão está disponível</x:String>
@@ -223,8 +221,6 @@
   <x:String x:Key="Text.Version.Unavailable" xml:space="preserve">Versão indisponível</x:String>
   <x:String x:Key="Text.Settings.SaveFailed" xml:space="preserve">O último salvamento das configurações de idioma e atualização falhou (consulte o log).</x:String>
   <x:String x:Key="Text.Settings.SaveSuppressed" xml:space="preserve">Não foi possível ler as configurações. O salvamento está desativado para proteger o arquivo original. As alterações valem apenas nesta sessão.</x:String>
-  <x:String x:Key="Text.CheckList.Empty" xml:space="preserve">Nenhum item foi encontrado na última verificação.</x:String>
-  <x:String x:Key="Text.CheckList.RefreshHint" xml:space="preserve">Reabra a lista para atualizá-la. Os novos itens que não foram excluídos da seleção também são incluídos ao executar a ação.</x:String>
   <x:String x:Key="Text.Processing.Title" xml:space="preserve">Processando</x:String>
   <x:String x:Key="Text.Processing.Wait" xml:space="preserve">Aguarde a conclusão da operação.</x:String>
   <x:String x:Key="Text.Processing.Cancelling" xml:space="preserve">Aguarde a conclusão do cancelamento e da limpeza.</x:String>

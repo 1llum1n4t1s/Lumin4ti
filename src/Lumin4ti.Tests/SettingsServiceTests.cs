@@ -57,10 +57,8 @@ public sealed class SettingsServiceTests
         File.WriteAllText(settingsPath, "{\"CleanupExclusions\":null}");
 
         var service = new SettingsService(_directory, settingsPath);
-        var preferences = new CleanupPreferences(service);
 
         Assert.HasCount(0, service.Current.CleanupExclusions);
-        Assert.IsTrue(preferences.IsTargetEnabled("cleanup-user-temp", @"%LOCALAPPDATA%\Temp"));
         Assert.AreEqual(SettingsLoadStatus.Loaded, service.LoadStatus);
     }
 
@@ -94,10 +92,8 @@ public sealed class SettingsServiceTests
             "{\"CleanupExclusions\":{\"cleanup-user-temp\":null}}");
 
         var service = new SettingsService(_directory, settingsPath);
-        var preferences = new CleanupPreferences(service);
 
         Assert.HasCount(0, service.Current.CleanupExclusions["cleanup-user-temp"]);
-        Assert.IsTrue(preferences.IsTargetEnabled("cleanup-user-temp", @"%LOCALAPPDATA%\Temp"));
         Assert.AreEqual(SettingsLoadStatus.Loaded, service.LoadStatus);
     }
 
@@ -139,27 +135,6 @@ public sealed class SettingsServiceTests
 
         Assert.AreEqual(SettingsLoadStatus.Failed, service.LoadStatus);
         Assert.AreEqual(original, await File.ReadAllTextAsync(settingsPath));
-    }
-
-    [TestMethod]
-    public async Task クリーンアップ選択は読込失敗時も一時反映し保存抑止を通知して原本を保持する()
-    {
-        var settingsPath = Path.Combine(_directory, "settings.json");
-        const string original = "{ invalid json";
-        await File.WriteAllTextAsync(settingsPath, original);
-        var service = new SettingsService(_directory, settingsPath);
-        var preferences = new CleanupPreferences(service);
-
-        preferences.SetTargetEnabled("cleanup-test", "cache", enabled: false);
-        Assert.IsFalse(preferences.IsTargetEnabled("cleanup-test", "cache"));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => preferences.SaveAsync());
-
-        // SettingsService 自体の保存抑止契約も維持する。
-        await service.SaveAsync();
-        await service.FlushAsync();
-        Assert.AreEqual(SettingsLoadStatus.Failed, service.LoadStatus);
-        Assert.AreEqual(original, await File.ReadAllTextAsync(settingsPath));
-        Assert.IsFalse(preferences.IsTargetEnabled("cleanup-test", "cache"));
     }
 
     [TestMethod]

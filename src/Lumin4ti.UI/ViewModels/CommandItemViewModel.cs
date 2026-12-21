@@ -25,9 +25,6 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
     private readonly Func<CommandItemViewModel, bool, Task>? _applyBatch;
     private readonly Func<CommandItemViewModel, Task>? _confirm;
     private bool _suppressToggleWrite;
-    private int _pendingSelectionSaves;
-
-    public bool IsSavingSelection => Volatile.Read(ref _pendingSelectionSaves) > 0;
 
     public IMaintenanceItem Item { get; }
 
@@ -91,55 +88,6 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
 
     /// <summary>ドロップダウンの選択肢 (選択式のときのみ非空)。</summary>
     public ObservableCollection<ChoiceOptionViewModel> ChoiceOptions { get; }
-
-    /// <summary>アコーディオンに畳んで出すチェックボックス一覧 (対応しない項目では空)。</summary>
-    public ObservableCollection<CheckListEntryViewModel> CheckListEntries { get; }
-
-    /// <summary>チェックボックス一覧を持つか (アコーディオンの表示可否)。</summary>
-    public bool HasCheckList => Item is IMaintenanceCheckList;
-
-    public bool HasDynamicCheckList => Item is FileCleanupAction;
-
-    public bool HasCheckListEntries => CheckListEntries.Count > 0;
-
-    public bool CanExpandCheckList => HasCheckList && !IsRunning;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CheckListSaveErrorText))]
-    private bool hasCheckListSaveError;
-
-    public string CheckListSaveErrorText => HasCheckListSaveError
-        ? App.Text("CheckList.SaveFailed", "この選択の前回の保存に失敗しました（ログを確認してください）。") : string.Empty;
-
-    /// <summary>アコーディオンが開いているか。</summary>
-    private bool _isCheckListExpanded;
-    public bool IsCheckListExpanded
-    {
-        get => _isCheckListExpanded;
-        set
-        {
-            if (!CanExpandCheckList || !SetProperty(ref _isCheckListExpanded, value))
-            {
-                return;
-            }
-            OnPropertyChanged(nameof(CheckListChevron));
-            if (value)
-            {
-                RefreshCheckListEntries();
-            }
-        }
-    }
-
-    /// <summary>開閉を示す三角。アイコン資産を増やさず、フォント非依存の記号で向きを示す。</summary>
-    public string CheckListChevron => IsCheckListExpanded ? "▾" : "▸";
-
-    /// <summary>アコーディオンの見出し (ローカライズ済み)。</summary>
-    public string CheckListCaption => Item is IMaintenanceCheckList checkList
-        ? App.Text(checkList.CheckListCaptionKey, checkList.CheckListCaption)
-        : string.Empty;
-
-    /// <summary>選択中の件数バッジ (例: 15/18)。</summary>
-    public string CheckListSummary => $"{CheckListEntries.Count(e => e.IsSelected)}/{CheckListEntries.Count}";
 
     /// <summary>選択中の項目。ユーザー操作で変わったときだけ適用処理を走らせる。</summary>
     [ObservableProperty]
@@ -234,7 +182,6 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanToggle))]
     [NotifyPropertyChangedFor(nameof(CanChoose))]
-    [NotifyPropertyChangedFor(nameof(CanExpandCheckList))]
     [NotifyPropertyChangedFor(nameof(IsAwaitingConfirmation))]
     private bool isRunning;
 
@@ -410,8 +357,6 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
         ChoiceOptions = item is IMaintenanceChoice choice
             ? [.. choice.Options.Select(o => new ChoiceOptionViewModel(o))]
             : [];
-        CheckListEntries = [];
-        RefreshCheckListEntries();
         RunCommand = new AsyncRelayCommand(() => _run(this), () => !IsRunning);
         ApplyBatchOnCommand = new AsyncRelayCommand(() => ApplyBatchAsync(true), CanApplyBatch);
         ApplyBatchOffCommand = new AsyncRelayCommand(() => ApplyBatchAsync(false), CanApplyBatch);
@@ -421,28 +366,6 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
 
         // 言語切替時にローカライズ済みプロパティを再評価する
         App.LocaleChanged += OnLocaleChanged;
-    }
-
-    /// <summary>
-    /// 現在検出できるチェック項目で一覧を作り直す。
-    /// キャッシュはアプリ起動中にも生成・削除されるため、開いた時と削除完了後に再評価する。
-    /// </summary>
-    internal void RefreshCheckListEntries()
-    {
-        if (Item is not IMaintenanceCheckList checkList)
-        {
-            return;
-        }
-
-        CheckListEntries.Clear();
-        foreach (var entry in checkList.GetCheckListEntries())
-        {
-            CheckListEntries.Add(new CheckListEntryViewModel(entry, ApplyCheckListEntryAsync));
-        }
-
-        OnPropertyChanged(nameof(HasCheckList));
-        OnPropertyChanged(nameof(HasCheckListEntries));
-        OnPropertyChanged(nameof(CheckListSummary));
     }
 
     private void OnLocaleChanged()
@@ -455,8 +378,6 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
         OnPropertyChanged(nameof(BatchOffAutomationName));
         OnPropertyChanged(nameof(Description));
         OnPropertyChanged(nameof(DefaultStateText));
-        OnPropertyChanged(nameof(CheckListCaption));
-        OnPropertyChanged(nameof(CheckListSaveErrorText));
         OnPropertyChanged(nameof(ConfirmText));
         OnPropertyChanged(nameof(ParentHintText));
         if (_isGenericStateError)
@@ -467,39 +388,6 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
         {
             option.NotifyLocaleChanged();
         }
-
-        foreach (var entry in CheckListEntries)
-        {
-            entry.NotifyLocaleChanged();
-        }
-    }
-
-    /// <summary>
-    /// チェックの変更を項目へ渡して保存する。保存に失敗しても操作は続けられるよう、
-    /// 例外はログへ残して結果表示に理由を出すだけに留める。
-    /// </summary>
-    private async Task ApplyCheckListEntryAsync(CheckListEntryViewModel entry, bool selected)
-    {
-        Interlocked.Increment(ref _pendingSelectionSaves);
-        try
-        {
-            OnPropertyChanged(nameof(IsSavingSelection));
-            await ((IMaintenanceCheckList)Item).SetCheckListEntrySelectedAsync(entry.Value, selected);
-            HasCheckListSaveError = false;
-        }
-        catch (Exception ex)
-        {
-            MaintenanceItemLog.Failure(Item.Id, Item.Label, "削除対象の選択保存",
-                $"{entry.Value}: {ex.GetType().Name}: {ex.Message}");
-            HasCheckListSaveError = true;
-        }
-        finally
-        {
-            Interlocked.Decrement(ref _pendingSelectionSaves);
-            OnPropertyChanged(nameof(IsSavingSelection));
-        }
-
-        OnPropertyChanged(nameof(CheckListSummary));
     }
 
     /// <summary>実行開始時に呼ぶ。キャンセル用トークンを生成して返す。</summary>
@@ -678,49 +566,6 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
         CanApplyBatch() ? _applyBatch!(this, enabled) : Task.CompletedTask;
 
     partial void OnCanCancelChanged(bool value) => CancelCommand.NotifyCanExecuteChanged();
-}
-
-/// <summary>
-/// チェックボックス一覧の 1 行分。削除対象のパス、またはサインイン時に実行する項目 1 件を表す。
-/// チェックの変更はその場で設定へ保存する (「適用」ボタンを挟まない)。
-/// </summary>
-public sealed partial class CheckListEntryViewModel : ObservableObject
-{
-    private readonly MaintenanceCheckListEntry _entry;
-    private readonly Func<CheckListEntryViewModel, bool, Task> _apply;
-    private bool _suppressWrite;
-
-    public CheckListEntryViewModel(
-        MaintenanceCheckListEntry entry,
-        Func<CheckListEntryViewModel, bool, Task> apply)
-    {
-        _entry = entry;
-        _apply = apply;
-        _suppressWrite = true;
-        IsSelected = entry.IsSelected;
-        _suppressWrite = false;
-    }
-
-    /// <summary>設定へ保存する識別子 (パス、またはクリーンアップ項目の Id)。</summary>
-    public string Value => _entry.Value;
-
-    /// <summary>表示名。翻訳キーを持つ行だけ辞書から引き、パスのような言語非依存の値はそのまま出す。</summary>
-    public string Display => _entry.LabelKey is { } key ? App.Text(key, _entry.Label) : _entry.Label;
-
-    [ObservableProperty]
-    private bool isSelected;
-
-    public void NotifyLocaleChanged() => OnPropertyChanged(nameof(Display));
-
-    partial void OnIsSelectedChanged(bool value)
-    {
-        if (_suppressWrite)
-        {
-            return;
-        }
-
-        _ = _apply(this, value);
-    }
 }
 
 /// <summary>ドロップダウンの選択肢 1 つ分。表示名は言語切替で再評価する。</summary>

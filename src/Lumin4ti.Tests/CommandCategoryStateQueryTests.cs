@@ -12,25 +12,16 @@ public sealed class CommandCategoryStateQueryTests
     [TestMethod]
     [DataRow(false)]
     [DataRow(true)]
-    public async Task チェック付き操作の中断は補償失敗でも対象を再走査せず表示済み選択を保持する(bool compensationFails)
+    public async Task 操作の中断は補償失敗なら失敗として表示する(bool compensationFails)
     {
-        var action = new CancelableCheckListAction(compensationFails);
+        var action = new CancelableAction(compensationFails);
         var category = new CommandCategoryViewModel(new MaintenanceActionCatalog([action]),
             new MaintenanceOperationCoordinator(() => new NoopLease()), CommandCategory.Performance, "", "");
         var item = category.Items.Single();
-        item.IsCheckListExpanded = true;
-        var readsBeforeRun = action.ReadCount;
-        var entry = item.CheckListEntries.Single();
         var run = item.RunCommand.ExecuteAsync(null);
-        Assert.IsFalse(item.CanExpandCheckList);
-        item.IsCheckListExpanded = false;
-        Assert.IsTrue(item.IsCheckListExpanded);
-        Assert.AreEqual(readsBeforeRun, action.ReadCount);
         item.CancelCommand.Execute(null);
         await run;
 
-        Assert.AreEqual(readsBeforeRun, action.ReadCount);
-        Assert.AreSame(entry, item.CheckListEntries.Single());
         Assert.IsFalse(item.IsRunning);
         if (compensationFails)
         {
@@ -43,21 +34,13 @@ public sealed class CommandCategoryStateQueryTests
         }
     }
 
-    private sealed class CancelableCheckListAction(bool compensationFails) : IMaintenanceAction, IMaintenanceCheckList
+    private sealed class CancelableAction(bool compensationFails) : IMaintenanceAction
     {
-        public int ReadCount { get; private set; }
-        public string Id => "cancelable-checklist";
-        public string Label => "対象付き操作";
-        public string Description => "中断後に再走査しないことの検証";
-        public string CheckListCaption => "対象";
+        public string Id => "cancelable-action";
+        public string Label => "中断できる操作";
+        public string Description => "中断結果の表示の検証";
         public CommandCategory Category => CommandCategory.Performance;
         public bool RequiresReboot => false;
-        public IReadOnlyList<MaintenanceCheckListEntry> GetCheckListEntries()
-        {
-            ReadCount++;
-            return [new("target", "対象", true)];
-        }
-        public Task SetCheckListEntrySelectedAsync(string value, bool selected, CancellationToken ct = default) => Task.CompletedTask;
         public async Task<MaintenanceActionResult> ExecuteAsync(CancellationToken ct = default)
         {
             try

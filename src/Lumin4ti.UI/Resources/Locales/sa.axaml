@@ -199,8 +199,6 @@
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">प्रयोक्तृ-तन्त्र-Path-पर्यावरणचरयोः प्रविष्टीः द्विरुक्तिरहिताः कृत्वा आरोहक्रमे क्रमीकरोति।</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Edge-पृष्ठभूमिप्रक्रियाः निष्क्रियाः कुरु (100–300 MB रक्षा)</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Desc" xml:space="preserve">नीत्या Edge-पृष्ठभूमिविधिं Startup Boost च निष्क्रियं करोति। यदि Edge दुर्लभतया उपयुज्यते तर्हि प्रायः 100–300 MB स्मृतिः मुक्ताऽस्ति। Edge आरम्भः किञ्चित् मन्दः भवेत् विस्तारसूचनाश्च न आगच्छेयुः। नीतयः निष्कास्य Edge-पूर्वनिर्धारितमूल्यानि पुनः स्थापयितुं OFF कुरु।</x:String>
-  <x:String x:Key="Text.CheckList.Targets" xml:space="preserve">किं लोपनीयम् इति चिनु</x:String>
-  <x:String x:Key="Text.CheckList.SaveFailed" xml:space="preserve">अस्य चयनस्य पूर्वसंरक्षणप्रयत्नः विफलः (वृत्तान्तं पश्यतु)।</x:String>
   <!-- ===== Update dialog / operation status ===== -->
   <x:String x:Key="Text.UpdateDialog.Title" xml:space="preserve">अद्यतनीकरणम्</x:String>
   <x:String x:Key="Text.UpdateDialog.AvailableHeader" xml:space="preserve">नूतना आवृत्तिः उपलब्धा अस्ति</x:String>
@@ -223,8 +221,6 @@
   <x:String x:Key="Text.Version.Unavailable" xml:space="preserve">संस्करणं नोपलभ्यते</x:String>
   <x:String x:Key="Text.Settings.SaveFailed" xml:space="preserve">भाषा-अद्यतनविन्यासयोः पूर्वसंरक्षणप्रयत्नः विफलः (वृत्तान्तं पश्यतु)।</x:String>
   <x:String x:Key="Text.Settings.SaveSuppressed" xml:space="preserve">विन्यासाः पठितुं न शक्यन्ते। मूलसञ्चिकारक्षणार्थं संरक्षणं स्थगितम्। परिवर्तनानि अस्मिन्नेव सत्रे प्रभावीणि।</x:String>
-  <x:String x:Key="Text.CheckList.Empty" xml:space="preserve">पूर्वपरीक्षणे लक्ष्याणि न प्राप्तानि।</x:String>
-  <x:String x:Key="Text.CheckList.RefreshHint" xml:space="preserve">सूचीं पुनरुद्घाट्य नवीकरोतु। निष्पादनसमये अवर्जितानि नूतनलक्ष्याण्यपि समाविश्यन्ते।</x:String>
   <x:String x:Key="Text.Processing.Title" xml:space="preserve">कार्यं प्रचलति</x:String>
   <x:String x:Key="Text.Processing.Wait" xml:space="preserve">कार्यसमाप्तिपर्यन्तं प्रतीक्षताम्।</x:String>
   <x:String x:Key="Text.Processing.Cancelling" xml:space="preserve">निरसनस्य शोधनस्य च समाप्तिपर्यन्तं प्रतीक्षताम्।</x:String>

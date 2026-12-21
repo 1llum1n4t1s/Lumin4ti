@@ -199,8 +199,6 @@
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">Introitus variabilium ambitus Path usoris et systematis deduplicat et in ordinem ascendentem ordinat.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Processus Edge in fundo exstingue (100–300 MB serva)</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Desc" xml:space="preserve">Modum Edge in fundo et Startup Boost per regulam exstinguit. Si Edge raro uteris, circiter 100–300 MB memoriae liberari possunt. Edge paulo tardius incipere potest et notificationes extensionum cessare possunt. Hoc ad OFF verte ut regulas removeas et valores Edge praedefinitos restituas.</x:String>
-  <x:String x:Key="Text.CheckList.Targets" xml:space="preserve">Elige quid deleatur</x:String>
-  <x:String x:Key="Text.CheckList.SaveFailed" xml:space="preserve">Ultima servatio huius delectus defecit (diarium inspice).</x:String>
   <!-- ===== Update dialog / operation status ===== -->
   <x:String x:Key="Text.UpdateDialog.Title" xml:space="preserve">Renovatio</x:String>
   <x:String x:Key="Text.UpdateDialog.AvailableHeader" xml:space="preserve">Nova versio praesto est</x:String>
@@ -223,8 +221,6 @@
   <x:String x:Key="Text.Version.Unavailable" xml:space="preserve">Versio non praesto</x:String>
   <x:String x:Key="Text.Settings.SaveFailed" xml:space="preserve">Ultima servatio optionum linguae et renovationis defecit (diarium inspice).</x:String>
   <x:String x:Key="Text.Settings.SaveSuppressed" xml:space="preserve">Optiones legi non potuerunt. Servatio ad fasciculum originale protegendum impeditur. Mutationes tantum in hac sessione valent.</x:String>
-  <x:String x:Key="Text.CheckList.Empty" xml:space="preserve">Nulla obiecta in ultima inspectione inventa sunt.</x:String>
-  <x:String x:Key="Text.CheckList.RefreshHint" xml:space="preserve">Indicem denuo aperi ut renovetur. In executione obiecta nova quae non exclusa sunt quoque includuntur.</x:String>
   <x:String x:Key="Text.Processing.Title" xml:space="preserve">Operatio agitur</x:String>
   <x:String x:Key="Text.Processing.Wait" xml:space="preserve">Exspecta dum operatio absolvatur.</x:String>
   <x:String x:Key="Text.Processing.Cancelling" xml:space="preserve">Exspecta dum revocatio et purgatio absolvantur.</x:String>

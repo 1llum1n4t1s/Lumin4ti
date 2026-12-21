@@ -2,7 +2,7 @@
 
 [workflow.md](workflow.md) から分割した詳細。
 
-`RebootCacheCleanupService` は、画面のクリーンアップ（[cleanup-design.md](cleanup-design.md)）とは別の保護キューを扱う。`%ProgramData%\Lumin4ti\backups\reboot-cleanup-v1` に利用者 SID、固定5対象 ID、選択範囲と未処理範囲、世代・期限・試行結果を保存する。任意パスや SYSTEM の利用者設定を使わず、`RebootCleanupTargets` が ProfileList から元利用者の標準配置を再構成する。予約時に元対象と実際の設定保存先の標準配置・グローバル実体一致を検証できない場合は拒否する。新たな手動実行の選択が空でも、古い予約へその意図を反映する。起動時には正常読込できた現在設定の選択とも交差し、予約後に OFF にした対象を実行しない。
+`RebootCacheCleanupService` は、画面のクリーンアップ（[cleanup-design.md](cleanup-design.md)）とは別の保護キューを扱う。`%ProgramData%\Lumin4ti\backups\reboot-cleanup-v1` に利用者 SID、固定5対象 ID、選択範囲と未処理範囲、世代・期限・試行結果を保存する。任意パスや SYSTEM の利用者設定を使わず、`RebootCleanupTargets` が ProfileList から元利用者の標準配置を再構成する。予約時に元対象と実際の設定保存先の標準配置・グローバル実体一致を検証できない場合は拒否する。新たな手動実行の対象が空でも、古い予約へその結果を反映する。起動時は利用者設定を正常に読めた場合だけ実行し、予約時の選択範囲と現行の固定対象とだけ交差する（旧 `CleanupExclusions` は読まない）。
 
 専用コンソール `Lumin4ti.RebootCleanup.exe` は Core だけを参照し、現在利用者の管理者権限と信頼済みインストールを確認してから動き、現在 SID の予約だけを扱う。UI、自己昇格、旧配置移行へ流れる経路を持たない。GUI と同じ自己完結ランタイムを共有して同梱し、既存の配布形式・署名方式を維持する。
 

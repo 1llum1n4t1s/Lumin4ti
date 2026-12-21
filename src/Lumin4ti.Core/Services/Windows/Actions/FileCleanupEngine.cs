@@ -278,35 +278,6 @@ public static class FileCleanupEngine
     }
 
     /// <summary>
-    /// 対象に、現在削除できるファイルまたはフォルダが 1 件以上あるかを安全に確認する。
-    /// チェックリストへ「この PC で実際に検出できた対象」だけを表示するための軽量な事前判定で、
-    /// <see cref="CleanupTargetKind.Contents"/> は直下に削除可能な項目があるか、
-    /// <see cref="CleanupTargetKind.Files"/> は直下にパターン一致ファイルがあるかだけを見る。
-    /// </summary>
-    internal static bool HasCleanupCandidates(CleanupTarget target)
-    {
-        ArgumentNullException.ThrowIfNull(target);
-
-        var allowProtectedDirectory = target.Kind == CleanupTargetKind.Files;
-        if (!TryResolveTarget(target, allowProtectedDirectory, out var fullPath, out _) ||
-            !Directory.Exists(fullPath))
-        {
-            return false;
-        }
-
-        try
-        {
-            using var directory = NativeCleanupEntry.Open(fullPath, true);
-            // 基点ごと消す対象は、空でもリンクでなく開ければ消すものがある。
-            if (target.RemoveBaseDirectory) return true;
-            return directory.Enumerate().Any(entry =>
-                (entry.Attributes & FileAttributes.ReparsePoint) == 0 &&
-                (target.Kind == CleanupTargetKind.Contents ||
-                 ((entry.Attributes & FileAttributes.Directory) == 0 && MatchesCleanupPattern(entry.Name, target.Pattern!))));
-        }
-        catch (Exception ex) when (IsNativeFailure(ex)) { return false; }
-    }
-    /// <summary>
     /// 基点フォルダー自体を消す対象 (<see cref="CleanupTarget.RemoveBaseDirectory"/>) を処理する。
     /// 祖先を固定し、リンクを辿らず DELETE 付きで開いた同じハンドルで、中身を消してから基点も消す。
     /// 起動時の再試行へは予約しない (<c>BlockedTargets</c> に入れない。予約を使う実行は <see cref="Run"/> が拒否する)。

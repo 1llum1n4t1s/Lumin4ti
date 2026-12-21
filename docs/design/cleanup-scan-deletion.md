@@ -24,4 +24,4 @@
 
 `CleanupOutcome` は削除・解放容量・削除不能・再起動時削除予約・安全上の除外を集計する。削除不能の代表例は最大 8 件のパスと理由を保持し、例外では HRESULT も含める。1 件が 1024 文字を超えた場合は切り詰めて省略記号を添える。
 
-`CleanupSettings`（`settings.json` の `Cleanup`）は「外したもの」だけを保存し、更新で規則が増えても既存の選択が無効化されないようにする。旧 `CleanupExclusions` は読み込み時に 1 回だけ移行し、旧除外に当たる規則を外した状態にする。`CleanupExclusions` 自体は旧カードと旧版への戻しのため残す。
+`CleanupSettings`（`settings.json` の `Cleanup`）は「外したもの」だけを保存し、更新で規則が増えても既存の選択が無効化されないようにする。旧 `CleanupExclusions` は読み込み時に 1 回だけ移行し、旧除外に当たる規則を外した状態にする。`CleanupExclusions` 自体は旧版への戻しのため残す。

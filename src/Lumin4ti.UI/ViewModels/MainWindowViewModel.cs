@@ -15,13 +15,11 @@ namespace Lumin4ti.UI.ViewModels;
 
 public class MainWindowViewModel : ObservableObject, IDisposable
 {
-    private readonly CommandItemViewModel[] _items;
     private readonly IProcessingOperation[] _operations;
     private bool _cancelRequested;
     private bool _disposed;
 
-    public bool IsProcessing => _operationCoordinator.ProcessingState.IsProcessing || Version.IsSavingSettings ||
-        _items.Any(item => item.IsSavingSelection);
+    public bool IsProcessing => _operationCoordinator.ProcessingState.IsProcessing || Version.IsSavingSettings;
 
     private IProcessingOperation? RunningItem => _operations.FirstOrDefault(operation => operation.IsRunning);
 
@@ -98,10 +96,10 @@ public class MainWindowViewModel : ObservableObject, IDisposable
 
         DeviceCleanup = deviceCleanup;
         Version = version;
-        _items = new[] { Update, Cleanup.Other, Repair, Performance, System, Organize }
+        var items = new[] { Update, Cleanup.Other, Repair, Performance, System, Organize }
             .SelectMany(category => category.Items)
             .SelectMany(Flatten).ToArray();
-        _operations = [.. _items, .. Cleanup.Operations];
+        _operations = [.. items, .. Cleanup.Operations];
         CancelProcessingCommand = new RelayCommand(CancelProcessing, () => CanCancelProcessing);
         _operationCoordinator.StateChanged += OnOperationStateChanged;
         Version.PropertyChanged += OnProcessingPropertyChanged;
@@ -225,7 +223,6 @@ public class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (e.PropertyName is nameof(IProcessingOperation.IsRunning) or nameof(IProcessingOperation.CanCancel)
             or nameof(IProcessingOperation.Label) or nameof(IProcessingOperation.ProgressText)
-            or nameof(CommandItemViewModel.IsSavingSelection)
             or nameof(VersionViewModel.IsSavingSettings))
         {
             QueueProcessingRefresh();

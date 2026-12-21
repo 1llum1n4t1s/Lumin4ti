@@ -199,8 +199,6 @@
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">Menghapus duplikat dan mengurutkan secara menaik entri variabel lingkungan Path pengguna dan sistem.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Nonaktifkan proses latar belakang Edge (hemat 100–300 MB)</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Desc" xml:space="preserve">Menonaktifkan mode latar belakang Edge dan Startup Boost melalui kebijakan. Jika Anda jarang menggunakan Edge, tindakan ini dapat membebaskan sekitar 100–300 MB memori. Edge mungkin sedikit lebih lambat saat dibuka dan notifikasi ekstensi mungkin berhenti. Matikan opsi ini (OFF) untuk menghapus kebijakan dan memulihkan pengaturan default Edge.</x:String>
-  <x:String x:Key="Text.CheckList.Targets" xml:space="preserve">Pilih apa yang dihapus</x:String>
-  <x:String x:Key="Text.CheckList.SaveFailed" xml:space="preserve">Penyimpanan terakhir pilihan ini gagal (periksa log).</x:String>
   <!-- ===== Update dialog / operation status ===== -->
   <x:String x:Key="Text.UpdateDialog.Title" xml:space="preserve">Pembaruan</x:String>
   <x:String x:Key="Text.UpdateDialog.AvailableHeader" xml:space="preserve">Versi baru tersedia</x:String>
@@ -223,8 +221,6 @@
   <x:String x:Key="Text.Version.Unavailable" xml:space="preserve">Versi tidak tersedia</x:String>
   <x:String x:Key="Text.Settings.SaveFailed" xml:space="preserve">Penyimpanan terakhir pengaturan bahasa dan pembaruan gagal (periksa log).</x:String>
   <x:String x:Key="Text.Settings.SaveSuppressed" xml:space="preserve">Pengaturan tidak dapat dibaca. Penyimpanan dinonaktifkan untuk melindungi file asli. Perubahan hanya berlaku selama sesi ini.</x:String>
-  <x:String x:Key="Text.CheckList.Empty" xml:space="preserve">Tidak ada target yang ditemukan pada pemeriksaan terakhir.</x:String>
-  <x:String x:Key="Text.CheckList.RefreshHint" xml:space="preserve">Buka kembali daftar untuk memperbaruinya. Target baru yang tidak dikecualikan juga disertakan saat tindakan dijalankan.</x:String>
   <x:String x:Key="Text.Processing.Title" xml:space="preserve">Sedang memproses</x:String>
   <x:String x:Key="Text.Processing.Wait" xml:space="preserve">Tunggu hingga operasi selesai.</x:String>
   <x:String x:Key="Text.Processing.Cancelling" xml:space="preserve">Tunggu hingga pembatalan dan pembersihan selesai.</x:String>

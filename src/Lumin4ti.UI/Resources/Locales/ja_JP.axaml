@@ -53,8 +53,6 @@
   <x:String x:Key="Text.Action.edge-background-off.Desc" xml:space="preserve">Microsoft Edge のバックグラウンドモードと Startup Boost をポリシーで無効化します。Edge を常用しない場合は約 100〜300MB のメモリを節約できます。Edge の起動が少し遅くなり、拡張機能の通知が届かなくなる場合があります。OFF にするとポリシーを削除して Edge の既定値へ戻します。</x:String>
   <x:String x:Key="Text.Status.Busy" xml:space="preserve">別のメンテナンス操作が実行中です。完了後にもう一度お試しください。</x:String>
   <x:String x:Key="Text.Result.Partial" xml:space="preserve">⚠ 一部完了しました</x:String>
-  <x:String x:Key="Text.CheckList.Targets" xml:space="preserve">削除する対象を選ぶ</x:String>
-  <x:String x:Key="Text.CheckList.SaveFailed" xml:space="preserve">この選択の前回の保存に失敗しました（ログを確認してください）。</x:String>
   <!-- ===== Update dialog / operation status ===== -->
   <x:String x:Key="Text.UpdateDialog.Title" xml:space="preserve">アップデート</x:String>
   <x:String x:Key="Text.UpdateDialog.AvailableHeader" xml:space="preserve">新しいバージョンがあります</x:String>
@@ -92,8 +90,6 @@
   <x:String x:Key="Text.Version.Unavailable" xml:space="preserve">バージョンを取得できませんでした</x:String>
   <x:String x:Key="Text.Settings.SaveFailed" xml:space="preserve">言語・更新設定の前回の保存に失敗しました（ログを確認してください）。</x:String>
   <x:String x:Key="Text.Settings.SaveSuppressed" xml:space="preserve">設定を読み込めないため、原本を保護して保存を停止します。変更はこの起動中だけ有効です。</x:String>
-  <x:String x:Key="Text.CheckList.Empty" xml:space="preserve">前回の確認では、対象が見つかりませんでした。</x:String>
-  <x:String x:Key="Text.CheckList.RefreshHint" xml:space="preserve">一覧は開き直すと更新されます。実行時は除外されていない新しい対象も含みます。</x:String>
   <x:String x:Key="Text.Processing.Title" xml:space="preserve">処理中</x:String>
   <x:String x:Key="Text.Processing.Wait" xml:space="preserve">処理が完了するまでお待ちください。</x:String>
   <x:String x:Key="Text.Processing.Cancelling" xml:space="preserve">キャンセル後の後処理が完了するまでお待ちください。</x:String>

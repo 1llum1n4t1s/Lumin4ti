@@ -69,10 +69,8 @@ internal static class StateDiagnosticsPreview
             {
                 new PreviewToggle("vbs-hvci-off", "VBS / HVCI を無効化", false, defaultState: false),
                 new PreviewBatchSetting(),
-                new PreviewCheckListAction(),
-                new PreviewCheckListAction(startEmpty: true),
-                new PreviewCheckListAction(failSave: true),
-                new FileCleanupAction("preview-real-cleanup", "削除一覧の案内（メモリ内）", "対象は空配列です。OS操作は行いません。", () => []),
+                new PreviewLongRunningAction(),
+                new FileCleanupAction("preview-real-cleanup", "対象なしの再構築（メモリ内）", "対象は空配列です。OS操作は行いません。", () => []),
                 new PreviewShellCacheDescription(),
                 new DefenderSignatureUpdateAction(
                     new MockExecutor((_, _, _) => new CommandExecutionResult(true, "preview", 0, "No updates needed", "")),
@@ -376,24 +374,13 @@ internal static class StateDiagnosticsPreview
             Task.FromResult(new RebootCleanupQueueResult(true, 0, "memory only"));
     }
 
-    private sealed class PreviewCheckListAction(bool startEmpty = false, bool failSave = false) : IMaintenanceAction, IMaintenanceCheckList
+    private sealed class PreviewLongRunningAction : IMaintenanceAction
     {
-        private bool _selected = true;
-        private int _queries;
-        public string Id => failSave ? "preview-save-failure" : startEmpty ? "preview-empty-checklist" : "preview-checklist";
-        public string Label => failSave ? "選択保存失敗（メモリ内）" : startEmpty ? "空の一覧の再確認（メモリ内）" : "実行中のチェック操作（メモリ内）";
-        public string Description => "実行中の15秒間はチェックを変更できず、中断後は操作できます。OS変更はありません。";
-        public string CheckListCaption => "模擬対象";
+        public string Id => "preview-long-running";
+        public string Label => "長時間の操作（メモリ内）";
+        public string Description => "15秒間実行し、中断もできます。OS変更はありません。";
         public CommandCategory Category => CommandCategory.Performance;
         public bool RequiresReboot => false;
-        public IReadOnlyList<MaintenanceCheckListEntry> GetCheckListEntries() =>
-            startEmpty && ++_queries <= 2 ? [] : [new("preview-target", "模擬キャッシュ", _selected)];
-        public async Task SetCheckListEntrySelectedAsync(string value, bool selected, CancellationToken ct = default)
-        {
-            await Task.Delay(3000, ct);
-            _selected = selected;
-            if (failSave) throw new IOException("preview selection save failure");
-        }
         public Task<MaintenanceActionResult> ExecuteAsync(CancellationToken ct = default) => ExecuteAsync(null, ct);
 
         public async Task<MaintenanceActionResult> ExecuteAsync(IProgress<string>? progress, CancellationToken ct = default)

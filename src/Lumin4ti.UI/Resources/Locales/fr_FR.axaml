@@ -199,8 +199,6 @@
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">Déduplique et trie les entrées des variables d'environnement Path utilisateur et système par ordre croissant.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Désactiver les processus Edge en arrière-plan (économiser 100–300 Mo)</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Desc" xml:space="preserve">Désactive par stratégie le mode arrière-plan d’Edge et Startup Boost. Si vous utilisez rarement Edge, cela peut libérer environ 100–300 Mo de mémoire. Edge peut démarrer un peu plus lentement et les notifications des extensions peuvent ne plus arriver. Désactivez cette option (OFF) pour supprimer les stratégies et rétablir les paramètres par défaut d’Edge.</x:String>
-  <x:String x:Key="Text.CheckList.Targets" xml:space="preserve">Choisir ce qui est supprimé</x:String>
-  <x:String x:Key="Text.CheckList.SaveFailed" xml:space="preserve">Le dernier enregistrement de cette sélection a échoué (consultez le journal).</x:String>
   <!-- ===== Update dialog / operation status ===== -->
   <x:String x:Key="Text.UpdateDialog.Title" xml:space="preserve">Mise à jour</x:String>
   <x:String x:Key="Text.UpdateDialog.AvailableHeader" xml:space="preserve">Une nouvelle version est disponible</x:String>
@@ -223,8 +221,6 @@
   <x:String x:Key="Text.Version.Unavailable" xml:space="preserve">Version indisponible</x:String>
   <x:String x:Key="Text.Settings.SaveFailed" xml:space="preserve">Le dernier enregistrement des paramètres de langue et de mise à jour a échoué (consultez le journal).</x:String>
   <x:String x:Key="Text.Settings.SaveSuppressed" xml:space="preserve">Les paramètres sont illisibles. L’enregistrement est désactivé pour protéger le fichier d’origine. Les modifications ne valent que pour cette session.</x:String>
-  <x:String x:Key="Text.CheckList.Empty" xml:space="preserve">Aucune cible trouvée lors de la dernière vérification.</x:String>
-  <x:String x:Key="Text.CheckList.RefreshHint" xml:space="preserve">Rouvrez la liste pour l’actualiser. Les nouvelles cibles qui ne sont pas exclues sont également incluses lors de l’exécution.</x:String>
   <x:String x:Key="Text.Processing.Title" xml:space="preserve">Traitement en cours</x:String>
   <x:String x:Key="Text.Processing.Wait" xml:space="preserve">Veuillez patienter pendant le traitement.</x:String>
   <x:String x:Key="Text.Processing.Cancelling" xml:space="preserve">Veuillez attendre la fin de la procédure et du nettoyage.</x:String>

@@ -199,8 +199,6 @@
   <x:String x:Key="Text.Action.env-path-sort.Desc" xml:space="preserve">Удаляет дубликаты и сортирует по возрастанию записи пользовательской и системной переменных среды Path.</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Label" xml:space="preserve">Отключить фоновые процессы Edge (экономия 100–300 MB)</x:String>
   <x:String x:Key="Text.Action.edge-background-off.Desc" xml:space="preserve">Отключает с помощью политик фоновый режим Edge и Startup Boost. Если вы редко используете Edge, это может освободить около 100–300 MB памяти. Edge может запускаться немного медленнее, а уведомления расширений могут перестать приходить. Переведите этот параметр в положение ВЫКЛ, чтобы удалить политики и восстановить значения Edge по умолчанию.</x:String>
-  <x:String x:Key="Text.CheckList.Targets" xml:space="preserve">Выберите, что удалять</x:String>
-  <x:String x:Key="Text.CheckList.SaveFailed" xml:space="preserve">Последнее сохранение этого выбора не удалось (см. журнал).</x:String>
   <!-- ===== Update dialog / operation status ===== -->
   <x:String x:Key="Text.UpdateDialog.Title" xml:space="preserve">Обновление</x:String>
   <x:String x:Key="Text.UpdateDialog.AvailableHeader" xml:space="preserve">Доступна новая версия</x:String>
@@ -223,8 +221,6 @@
   <x:String x:Key="Text.Version.Unavailable" xml:space="preserve">Версия недоступна</x:String>
   <x:String x:Key="Text.Settings.SaveFailed" xml:space="preserve">Последнее сохранение настроек языка и обновления не удалось (см. журнал).</x:String>
   <x:String x:Key="Text.Settings.SaveSuppressed" xml:space="preserve">Не удалось прочитать настройки. Сохранение отключено для защиты исходного файла. Изменения действуют только в этом сеансе.</x:String>
-  <x:String x:Key="Text.CheckList.Empty" xml:space="preserve">При последней проверке объекты не найдены.</x:String>
-  <x:String x:Key="Text.CheckList.RefreshHint" xml:space="preserve">Откройте список заново, чтобы обновить его. При выполнении также учитываются новые объекты, не исключённые из обработки.</x:String>
   <x:String x:Key="Text.Processing.Title" xml:space="preserve">Обработка</x:String>
   <x:String x:Key="Text.Processing.Wait" xml:space="preserve">Дождитесь завершения операции.</x:String>
   <x:String x:Key="Text.Processing.Cancelling" xml:space="preserve">Дождитесь завершения отмены и очистки.</x:String>
