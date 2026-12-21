@@ -23,6 +23,7 @@ updates:
   directories:
   - /scripts/verification
   - /src/Lumin4ti.Core
+  - /src/Lumin4ti.RebootCleanup
   - /src/Lumin4ti.Tests
   - /src/Lumin4ti.UI
   schedule:
