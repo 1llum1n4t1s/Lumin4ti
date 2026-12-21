@@ -25,7 +25,7 @@ Lumin4ti は Windows 10/11 向けのメンテナンス・最適化 GUI ツール
 
 ## 変更前に読む詳細
 
-- メンテナンス項目を変える前に [architecture.md](docs/agents/architecture.md) を読む (4 型の契約と親子表示)。
+- メンテナンス項目を変える前に [architecture.md](docs/agents/architecture.md) を読む (項目の型ごとの契約と親子表示)。
 - 外部プロセス・復元・ファイル削除・排他・昇格・デバイス削除を変える前に [security.md](docs/agents/security.md) を読む。
 - クリーンアップの規則・走査・削除・高度・スリム化を変える前に [cleanup-rules-and-deletion.md](docs/agents/cleanup-rules-and-deletion.md) を読む。
 - 内容に応じて [cleanup-rule-data.md](docs/agents/cleanup-rule-data.md)、[cleanup-deletion-guards.md](docs/agents/cleanup-deletion-guards.md)、[cleanup-path-trust.md](docs/agents/cleanup-path-trust.md)、[cleanup-running-products-sqlite.md](docs/agents/cleanup-running-products-sqlite.md)、[cleanup-advanced-slim-restore.md](docs/agents/cleanup-advanced-slim-restore.md) も読む。

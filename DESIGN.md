@@ -14,7 +14,7 @@ Lumin4ti は Windows 10 / 11（x64）向けのメンテナンス・最適化GUI�
 
 ## 処理の流れ
 
-旧配置の移行は自己昇格より前に行い、昇格後に単一起動 mutex を取得する。操作はカタログの Action / BatchSetting / Toggle / Choice を ViewModel が lease 内で実行し、結果と実状態を画面へ返す。クリーンアップは通常・高度・スリム化・レジストリ・設定・その他の 6 タブで、Core が規則データ（埋め込み JSON）と固定の項目表を走査し、選ばれた項目だけを同一ハンドルで削除する。旧サインイン時クリーンアップは廃止し、残存タスクは起動時に自己移行で取り除く。
+旧配置の移行は自己昇格より前に行い、昇格後に単一起動 mutex を取得する。操作はカタログの Action / ConfirmedAction / BatchSetting / Toggle / Choice を ViewModel が lease 内で実行し、結果と実状態を画面へ返す。クリーンアップは通常・高度・スリム化・レジストリ・設定・その他の 6 タブで、Core が規則データ（埋め込み JSON）と固定の項目表を走査し、選ばれた項目だけを同一ハンドルで削除する。旧サインイン時クリーンアップは廃止し、残存タスクは起動時に自己移行で取り除く。
 
 ## OS操作の境界
 
@@ -41,7 +41,7 @@ ON/OFF 設定は永続バックアップを持たず、直前値をメモリに�
 - [architecture.md](docs/design/architecture.md): 責務、ローカライズ、設計判断の理由。
 - [debug-and-verification.md](docs/design/debug-and-verification.md): デバッグ画面と模擬 OS の操作フロー検証。
 - [workflow.md](docs/design/workflow.md): 起動・終了、クリーンアップ、デバイス管理の流れ。
-- [maintenance-action-model.md](docs/design/maintenance-action-model.md): 4 型の契約と進捗表示。
+- [maintenance-action-model.md](docs/design/maintenance-action-model.md): 項目の型ごとの契約と進捗表示。
 - [winget-upgrade-flow.md](docs/design/winget-upgrade-flow.md): winget 更新の候補検証と結果集計。
 - [unelevated-winget-retry.md](docs/design/unelevated-winget-retry.md): 失敗候補だけを非昇格で再試行する条件。
 - [reboot-cache-retry.md](docs/design/reboot-cache-retry.md): 使用中キャッシュの次回起動での再試行。

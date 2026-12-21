@@ -16,7 +16,7 @@
 
 ## メンテナンス操作のモデル
 
-`MaintenanceActionCatalog` の Action / BatchSetting / Toggle / Choice を、ViewModel が排他 lease 内で実行し、結果と実状態を画面へ返す。4 型の契約、既定値・カスタム状態の表示、データの流れは [maintenance-action-model.md](maintenance-action-model.md) にまとめる。
+`MaintenanceActionCatalog` の Action / ConfirmedAction / BatchSetting / Toggle / Choice を、ViewModel が排他 lease 内で実行し、結果と実状態を画面へ返す。型ごとの契約、既定値・カスタム状態の表示、データの流れは [maintenance-action-model.md](maintenance-action-model.md) にまとめる。
 
 ## クリーンアップ
 

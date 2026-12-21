@@ -28,7 +28,7 @@ VBS無効化の既定はOFF（停止指定が無い状態。OFF操作はVBS/HVCI
 
 1. `MainWindowViewModel`がカテゴリごとの`CommandCategoryViewModel`を公開する。
 2. ViewModelが`MaintenanceOperationCoordinator`からプロセス間で排他的なleaseを取得する。旧タスクの移行も同じ共有ロックを取得し、GUI操作と重なった場合は次回へ持ち越す。クリーンアップの走査は`showProcessing:false`で、削除は`showProcessing:true`で取得する。
-3. CoreのAction / BatchSetting / Toggle / ChoiceがWindows API、レジストリ、または`ICommandExecutor`を通してOSを操作する。
+3. CoreのAction / ConfirmedAction / BatchSetting / Toggle / ChoiceがWindows API、レジストリ、または`ICommandExecutor`を通してOSを操作する。
 4. 進捗と`Success` / `Partial` / `Failed` / `Canceled`をUIへ返す。複数段階の重要ステップが失敗した場合は`Failed`、使用中ファイルのスキップなど想定内の未処理は`Partial`として可視化する。
 5. トグルと選択項目は実状態を再取得し、必要な項目だけExplorerを再起動する。
 

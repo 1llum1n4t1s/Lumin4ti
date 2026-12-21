@@ -11,7 +11,7 @@
 
 ## メンテナンス項目の中核 (最重要)
 
-すべての「機能」は `IMaintenanceItem` を軸にした 4 型 ([IMaintenanceAction.cs](../../src/Lumin4ti.Core/Interfaces/IMaintenanceAction.cs)):
+すべての「機能」は `IMaintenanceItem` を軸にした次の型のいずれかを実装する ([IMaintenanceAction.cs](../../src/Lumin4ti.Core/Interfaces/IMaintenanceAction.cs)):
 
 - **`IMaintenanceAction`** — 「実行」ボタン型 (1 回実行)。`ExecuteAsync(IProgress<string>?, ct)` でライブ進捗を UI へ流せる。
 - **`IMaintenanceBatchSetting`** — 対象一覧へ機能のON/OFFを繰り返し適用する一括設定型。同じカードの「一括OFF」「一括ON」から `ApplyAsync(bool enabled, ct)` を呼ぶ。`enabled = true` は対象機能を有効にする意味。現在状態の取得には依存せず、実行ごとに対象を再列挙する。UWPバックグラウンド実行が該当する。
@@ -25,4 +25,4 @@
 
 ## クリーンアップは専用の流れ
 
-左の「クリーンアップ」タブは `CleanupView` で、内側に 通常／高度／スリム化／レジストリ／設定／その他 の 6 タブを持つ。通常・高度・スリム化・レジストリ・設定の各画面は共通の入れ物 `CleanupPage`（`Controls/CleanupPage.cs`）に載せる（型は [cleanup-design.md](../design/cleanup-design.md#共通の画面の型)）。「その他」だけが `CommandCategoryView` で、上の 4 型のカードを表示する。通常・高度・スリム化は規則データ・拡張子パターン・固定項目表を走査して選ぶ専用フローで、`MaintenanceActionCatalog` の単一項目モデルへ載せない。`MainWindowViewModel` は `CommandItemViewModel` 固定にせず `IProcessingOperation` を見る。走査・削除は起動時や再アクティブ時に自動で走らせない。規則データの契約は [cleanup-rules-and-deletion.md](cleanup-rules-and-deletion.md) を参照する。
+左の「クリーンアップ」タブは `CleanupView` で、内側に 通常／高度／スリム化／レジストリ／設定／その他 の 6 タブを持つ。通常・高度・スリム化・レジストリ・設定の各画面は共通の入れ物 `CleanupPage`（`Controls/CleanupPage.cs`）に載せる（型は [cleanup-design.md](../design/cleanup-design.md#共通の画面の型)）。「その他」だけが `CommandCategoryView` で、上の型のカードを表示する。通常・高度・スリム化は規則データ・拡張子パターン・固定項目表を走査して選ぶ専用フローで、`MaintenanceActionCatalog` の単一項目モデルへ載せない。`MainWindowViewModel` は `CommandItemViewModel` 固定にせず `IProcessingOperation` を見る。走査・削除は起動時や再アクティブ時に自動で走らせない。規則データの契約は [cleanup-rules-and-deletion.md](cleanup-rules-and-deletion.md) を参照する。

@@ -27,7 +27,7 @@ UI文字列は`src/Lumin4ti.UI/Resources/Locales/*.axaml`の17辞書で管理す
 | --- | --- | --- |
 | 巨大バッチではなくC#とWindows APIへ移植する | 入力、結果、キャンセル、復元、安全境界を型として検証できる | OS固有APIの実装とテスト用抽象化が増える |
 | `asInvoker` manifestから自己昇格する | Velopack hookと旧版移行を昇格前に安全な順序で処理できる | 起動時にプロセスを再生成する必要がある |
-| カタログ駆動でAction / BatchSetting / Toggle / Choiceを共通表示する | UI分岐を抑え、状態・結果処理を統一できる | 特殊機能も共通契約へ適合させる必要がある |
+| カタログ駆動でAction / ConfirmedAction / BatchSetting / Toggle / Choiceを共通表示する | UI分岐を抑え、状態・結果処理を統一できる | 特殊機能も共通契約へ適合させる必要がある |
 | 手動DIをSingletonで構成する | 単一Window・共有操作状態を単純に保てる | componentごとの短いlifetimeは使わない |
 | 更新元とchannelをコードで固定する | 設定改ざんによる第三者ホストへの誘導を防ぐ | 任意mirrorへは切り替えられない |
 | PerMachine MSIとSigiluneによるCI署名を採用する | 管理者ツールをユーザー書込み可能領域から実行せず、本人のPCなしで署名・配信できる | TOTP情報をEnvironment `release`のSecretsに置くため、読めるワークフローを増やさない |
