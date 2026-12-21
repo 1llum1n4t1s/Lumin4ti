@@ -196,11 +196,18 @@ internal sealed record VirtualizationSecuritySnapshot
     public bool IsFullyApplied =>
         HypervisorLaunchType.IsApplied && DeviceGuard.IsApplied && Hvci.IsApplied && Lsa.IsApplied;
 
-    public static VirtualizationSecuritySnapshot Default() => new()
+    /// <summary>
+    /// 表示上の OFF。Windows の更新や設定画面が書き分ける値には依存せず、
+    /// ハイパーバイザーの停止指定と HVCI の無効指定がどちらも無い状態とする。
+    /// </summary>
+    public bool IsReleased => !HypervisorLaunchType.IsApplied && !Hvci.IsApplied;
+
+    /// <summary>OFF 操作で書き込む状態。VBS / HVCI は有効を指定し、BCD と Credential Guard の指定は消す。</summary>
+    public static VirtualizationSecuritySnapshot Enabled() => new()
     {
         HypervisorLaunchType = BcdValueSnapshot.Missing(),
-        DeviceGuard = RegistryValueSnapshot.Missing(),
-        Hvci = RegistryValueSnapshot.Missing(),
+        DeviceGuard = RegistryValueSnapshot.Dword(1),
+        Hvci = RegistryValueSnapshot.Dword(1),
         Lsa = RegistryValueSnapshot.Missing(),
     };
 

@@ -6,7 +6,7 @@ namespace Lumin4ti.Core.Services.Windows.Actions;
 
 /// <summary>
 /// 仮想化ベースセキュリティ (VBS/HVCI) の無効化トグル。
-/// OFF では BCD とレジストリ 3 値の明示設定を解除し、Windows の既定値とポリシーへ委ねる。
+/// OFF では VBS / HVCI を有効に指定し、BCD と Credential Guard の指定は解除する。
 /// </summary>
 [SupportedOSPlatform("windows")]
 public sealed class VirtualizationSecurityToggle : IMaintenanceToggle
@@ -38,13 +38,15 @@ public sealed class VirtualizationSecurityToggle : IMaintenanceToggle
     public string Description =>
         "仮想化ベースセキュリティ (VBS) とハイパーバイザー保護コード整合性 (HVCI) を無効化して、常時確保されている 1〜2GB 程度のメモリを解放します。" +
         "セキュリティ機能とのトレードオフであり、Hyper-V / WSL2 / Windows サンドボックス / Docker Desktop / Credential Guard を使う場合は OFF (既定) のままにしてください。" +
-        "OFF は BCD とレジストリ3値の明示設定を削除します。元の値は保存・復元せず、実効状態は Windows と組織ポリシーに依存します。";
+        "OFF は VBS と HVCI を有効に指定し、BCD と Credential Guard の指定は削除します。" +
+        "非対応のドライバーがある PC では HVCI がそのドライバーの読み込みを止め、Windows が起動できなくなることがあります。" +
+        "元の値は保存・復元せず、実効状態はハードウェアと組織ポリシーにも依存します。";
 
     public CommandCategory Category => CommandCategory.Performance;
 
     public bool RequiresReboot => true;
 
-    // 無効化の明示上書きがない状態が標準。実効の保護状態は Windows・機器・ポリシーに従う。
+    // VBS / HVCI を止めていない状態が標準。実効の保護状態は機器とポリシーにも従う。
     public bool? DefaultState => false;
 
     public bool IsCustomState { get; private set; }
@@ -60,7 +62,7 @@ public sealed class VirtualizationSecurityToggle : IMaintenanceToggle
         try
         {
             var current = await CaptureAsync(ct);
-            IsCustomState = !current.IsFullyApplied && !current.EquivalentTo(VirtualizationSecuritySnapshot.Default());
+            IsCustomState = !current.IsFullyApplied && !current.IsReleased;
             return current.IsFullyApplied;
         }
         catch (OperationCanceledException)
@@ -87,7 +89,7 @@ public sealed class VirtualizationSecurityToggle : IMaintenanceToggle
         }
         catch (Exception ex)
         {
-            LoggerBootstrap.Log.Error($"{Id}: {(on ? "適用" : "設定解除")}の準備に失敗しました", ex);
+            LoggerBootstrap.Log.Error($"{Id}: {(on ? "適用" : "有効化")}の準備に失敗しました", ex);
             return MaintenanceActionResult.Fail(ex.Message);
         }
     }
@@ -112,17 +114,17 @@ public sealed class VirtualizationSecurityToggle : IMaintenanceToggle
     private async Task<MaintenanceActionResult> ResetAsync(CancellationToken ct)
     {
         var before = await CaptureAsync(ct);
-        var failure = await TransitionAsync(before, VirtualizationSecuritySnapshot.Default(), ct);
+        var failure = await TransitionAsync(before, VirtualizationSecuritySnapshot.Enabled(), ct);
         if (failure is not null)
         {
-            return await CreateFailureResultAsync("VBS / HVCI の明示設定の解除", failure);
+            return await CreateFailureResultAsync("VBS / HVCI の有効化", failure);
         }
 
-        LoggerBootstrap.Log.Info($"{Id} → OFF (明示設定を解除)");
+        LoggerBootstrap.Log.Info($"{Id} → OFF (有効を指定)");
         return MaintenanceActionResult.Ok(
         [
-            "  - hypervisorlaunchtype と VBS / HVCI / Credential Guard の明示設定を解除しました",
-            "  - セキュリティ機能の有効・無効は Windows の既定値とポリシーに従います",
+            "  - VBS / HVCI のレジストリ値を有効 (1) に設定しました",
+            "  - hypervisorlaunchtype と Credential Guard の指定は削除しました (Windows の既定値とポリシーに従います)",
         ]);
     }
 

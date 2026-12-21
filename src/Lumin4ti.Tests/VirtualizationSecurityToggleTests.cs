@@ -7,7 +7,7 @@ namespace Lumin4ti.Tests;
 public sealed class VirtualizationSecurityToggleTests
 {
     [TestMethod]
-    public async Task ONは全項目を無効化しOFFは明示設定を解除する()
+    public async Task ONは全項目を無効化しOFFは有効を指定する()
     {
         var platform = new FakePlatform(CustomState());
         var toggle = new VirtualizationSecurityToggle(platform);
@@ -21,14 +21,14 @@ public sealed class VirtualizationSecurityToggleTests
         var reset = await toggle.SetStateAsync(false);
 
         Assert.IsTrue(reset.Success, reset.Detail);
-        Assert.IsTrue(platform.State.EquivalentTo(VirtualizationSecuritySnapshot.Default()));
+        Assert.IsTrue(platform.State.EquivalentTo(VirtualizationSecuritySnapshot.Enabled()));
         Assert.AreEqual(false, await toggle.GetStateAsync());
     }
 
     [TestMethod]
-    public async Task OFFは初回でも独自構成の明示設定を解除する()
+    public async Task OFFは片側だけ無効の独自構成も有効指定へ揃える()
     {
-        var platform = new FakePlatform(CustomState());
+        var platform = new FakePlatform(PartiallyDisabledState());
         var toggle = new VirtualizationSecurityToggle(platform);
 
         Assert.AreEqual(false, await toggle.GetStateAsync());
@@ -36,10 +36,30 @@ public sealed class VirtualizationSecurityToggleTests
         var reset = await toggle.SetStateAsync(false);
 
         Assert.IsTrue(reset.Success, reset.Detail);
-        Assert.IsTrue(platform.State.EquivalentTo(VirtualizationSecuritySnapshot.Default()));
+        Assert.IsTrue(platform.State.EquivalentTo(VirtualizationSecuritySnapshot.Enabled()));
         Assert.AreEqual(false, await toggle.GetStateAsync());
         Assert.IsFalse(toggle.IsCustomState);
-        StringAssert.Contains(reset.Detail!, "Windows の既定値とポリシー");
+        StringAssert.Contains(reset.Detail!, "有効 (1) に設定しました");
+    }
+
+    [TestMethod]
+    public async Task 停止指定が無ければ他の値に関わらずOFFと表示する()
+    {
+        var platform = new FakePlatform(PartiallyDisabledState() with { Hvci = RegistryValueSnapshot.Dword(1) });
+        var toggle = new VirtualizationSecurityToggle(platform);
+
+        foreach (var state in new[]
+        {
+            platform.State,
+            CustomState(),
+            VirtualizationSecuritySnapshot.Enabled(),
+            VirtualizationSecuritySnapshot.Enabled() with { Hvci = RegistryValueSnapshot.Missing() },
+        })
+        {
+            platform.State = state;
+            Assert.AreEqual(false, await toggle.GetStateAsync());
+            Assert.IsFalse(toggle.IsCustomState);
+        }
     }
 
     [TestMethod]
@@ -66,7 +86,7 @@ public sealed class VirtualizationSecurityToggleTests
             Assert.IsTrue(toggle.IsCustomState, component.ToString());
             Assert.IsNull(toggle.StateDiagnostic);
             Assert.IsTrue((await toggle.SetStateAsync(false)).Success);
-            Assert.IsTrue(platform.State.EquivalentTo(VirtualizationSecuritySnapshot.Default()));
+            Assert.IsTrue(platform.State.EquivalentTo(VirtualizationSecuritySnapshot.Enabled()));
             Assert.AreEqual(false, await toggle.GetStateAsync());
             Assert.IsFalse(toggle.IsCustomState);
         }
@@ -75,7 +95,7 @@ public sealed class VirtualizationSecurityToggleTests
     [TestMethod]
     public async Task 状態読込例外は原因を残して不明とし回復後に解除する()
     {
-        var platform = new FakePlatform(CustomState());
+        var platform = new FakePlatform(PartiallyDisabledState());
         var toggle = new VirtualizationSecurityToggle(platform);
 
         Assert.AreEqual(false, await toggle.GetStateAsync());
@@ -86,7 +106,7 @@ public sealed class VirtualizationSecurityToggleTests
         StringAssert.Contains(toggle.StateFailureReason!, "読込失敗注入");
 
         platform.ReadFailure = false;
-        platform.State = VirtualizationSecuritySnapshot.Default();
+        platform.State = VirtualizationSecuritySnapshot.Enabled();
         Assert.AreEqual(false, await toggle.GetStateAsync());
         Assert.IsFalse(toggle.IsCustomState);
         Assert.IsNull(toggle.StateFailureReason);
@@ -124,7 +144,7 @@ public sealed class VirtualizationSecurityToggleTests
 
         var retry = await toggle.SetStateAsync(false);
         Assert.IsTrue(retry.Success, retry.Detail);
-        Assert.IsTrue(platform.State.EquivalentTo(VirtualizationSecuritySnapshot.Default()));
+        Assert.IsTrue(platform.State.EquivalentTo(VirtualizationSecuritySnapshot.Enabled()));
     }
 
     [TestMethod]
@@ -223,6 +243,9 @@ public sealed class VirtualizationSecurityToggleTests
         Hvci = RegistryValueSnapshot.FromRegistry(RegistryValueKind.String, "legacy"),
         Lsa = RegistryValueSnapshot.FromRegistry(RegistryValueKind.QWord, 2L),
     };
+
+    private static VirtualizationSecuritySnapshot PartiallyDisabledState() =>
+        VirtualizationSecuritySnapshot.Applied() with { HypervisorLaunchType = BcdValueSnapshot.Missing() };
 
     private sealed class FakePlatform(VirtualizationSecuritySnapshot initialState) : IVirtualizationSecurityPlatform
     {
