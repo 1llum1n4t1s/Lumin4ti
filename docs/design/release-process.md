@@ -12,6 +12,8 @@
 
 リリーススクリプト（通常は版タグ`v<x.y.z>`のpushで起動する`release.yml`がGitHub Actionsで実行し、ローカルでも同じ手順で動く）がrestore、self-contained publish、Velopack梱包と署名、MSI配置補正と再署名、公開前検証、Cloudflare R2 uploadを行う。`set-msi-program-files-location.ps1`がMSIのDirectory表を`ProgramFiles64Folder\Lumin4ti`へ補正し、固定配置を保証する。補正で元の署名が無効になるため、公開前に`sigilune sign --replace`で再署名し、発行元を検証する。署名はSigiluneがCertumのクラウド鍵をsigntool `/dlib`で使って行い、SimplySign Desktopを必要としないため、CIで完結できる。署名者のCNは従来と同じ証明書であり、アプリの実行時検証（`ExpectedPublisher`）は変わらない。
 
+vpk CLIは固定せず、実行時にNuGetから最新安定版を解決する。`Lumin4ti.UI.csproj`のVelopackライブラリと版が食い違うとnupkgや更新形式の互換が崩れるおそれがあるため、不一致なら梱包前に止める。常に最新の修正を使える代わりに、vpkの新版が出るとライブラリを更新するまでリリースできない。
+
 準備時に再生成するのは`local-release/artifacts`と対象RIDの`publish-*`だけで、同じ親ディレクトリの検証記録は保持する。清掃対象がその直下にあることと、再解析ポイントを含まないことを確認してから削除する。
 
 公開前には固定MSIと対象channelのmanifestを確認し、MSIの`ProductVersion`が対象版（末尾`.0`も許容）と一致することを検証する。manifestの各assetはローカル実体の存在、Package ID、版、サイズ、SHA256を照合する。参照するnupkgは実行せずに読み、nuspecのIDと版、必須アプリファイル、depsの`win-x64`指定、GUIと起動時再試行ヘルパー両方のapphostのx64 PEヘッダーを検証する。両者のruntimeTarget、Core依存と同梱.NETランタイムの版も照合し、ヘルパーを含むPEファイルを署名対象とし、署名後のnupkgから主要なPEを作業領域へ取り出して署名と版を確認する。これにより、署名が有効でも版や構成の異なる成果物を公開することを防ぐ。`-SkipUpload`もこの検証を終えてから終了する。

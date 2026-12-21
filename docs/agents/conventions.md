@@ -36,6 +36,12 @@ UI 文言は直書きせず辞書キーで解決し、17 言語の辞書を同�
 - 新しい画面・タブは共通の入れ物 `CleanupPage` に載せる（型は [cleanup-design.md](../design/cleanup-design.md#共通の画面の型)）。確認は確認シートで出し、確認を経ずに実行へ届く経路（既定ボタンなど）を作らない。
 - スタイルは後に宣言したものが勝つため、`CleanupStyles.axaml` の読み込みは `App.axaml` の `Application.Styles` の末尾に置く。
 
+## 別ウィンドウのダイアログ
+
+- 枠・タイトルバー・閉じるボタンを揃えるため、`InitializeComponent` の直後に [DialogChrome.Attach](../../src/Lumin4ti.UI/Views/DialogChrome.axaml.cs) を呼ぶ。窓の直下を `Panel` とし、その中の Grid `DialogBody` の独立した行に操作領域 `DialogActions` を置く（この構造を前提に枠へ移し替えるため）。
+- × と Esc は、削除や強制終了へ進まない安全側の選択として扱う。安全側のボタンに `IsCancel` を付ける。
+- アクリル背景の窓は `AcrylicFallbackHelper` を通す（`DialogChrome` は内部で呼ぶ）。Windows は透過効果が OFF でもアクリルを適用済みと報告するため、透過レベルだけで判定しない。
+
 ## コードレビュー時の注意点
 
 トグル・状態表示・部分失敗・NTP・MMAgent・配布契約テストの注意点は [code-review-pitfalls.md](code-review-pitfalls.md) にあり、該当箇所の変更時とレビュー前に読む。

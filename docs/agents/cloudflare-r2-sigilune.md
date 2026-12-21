@@ -14,6 +14,7 @@
 - 通常は `.github/workflows/release.yml`（版タグ `v<x.y.z>` の push で自動起動・Environment `release`）が同じスクリプトを実行する。ローカル実行は `pwsh scripts/release-local.ps1` (build + PerMachine MSI生成 + 署名 + R2 アップロード + キャッシュパージ + 旧 nupkg 掃除を一括)。`-SkipUpload` では署名後の公開前検証まで行う。検証内容は [DESIGN.md のリリース成果物と公開順序](../design/release-process.md#リリース成果物と公開順序) を参照し、検証失敗時は公開へ進めない。
 - [set-msi-program-files-location.ps1](../../scripts/set-msi-program-files-location.ps1) による Program Files 配置補正と、補正後 MSI の再署名（`sigilune sign --replace`）・署名検証を省略しない。
 - 移行コードを変更するときは [DESIGN.md の旧配置からの移行](../design/release-process.md#旧配置からの移行) の信頼確認・回収範囲・期限を維持し、`WindowsPerMachineMigrationTests` と操作フロー検証を通す。旧 `Update.exe` を実行せず、設定・ログ・復元原本と任意のカスタム配置を回収対象へ広げない。
+- vpk は実行時に最新安定版を使う。`Lumin4ti.UI.csproj` の `Velopack` と版が違うとスクリプトが止まるので、vpk を固定し直さず `Velopack` 参照を最新安定版へ更新し、ビルドとテストを通してから再実行する（理由は [DESIGN.md](../design/release-process.md#リリース成果物と公開順序)）。
 - リリース準備の清掃は今回再生成する `local-release/artifacts` と対象 RID の `publish-*` に限定し、検証記録を保持する。公開順序と受付成功の確認は [DESIGN.md](../design/release-process.md#リリース成果物と公開順序) に従う。
 - 前提: 署名は Sigilune（`scripts/Sigilune.Common.ps1`、署名者 `CN=Open Source Developer Yuichiro Shinozaki`。SimplySign Desktop は不要）。CI は Environment `release` の `SIGILUNE_EMAIL` / `SIGILUNE_TOTP_URI` / `CLOUDFLARE_API_TOKEN`、ローカルは `sigilune setup` 済みで `D:\Dev\Secret\secrets.json` に `cloudflare.api_token` / `<Version>` が `/vava` 済み。
 - 製品ページの配信は `../vps-web/deploy/deploy-lp.ps1` を使う。配信先は [DESIGN.md](../design/release-process.md#製品ページの配信先) を参照し、公開ホスト・更新ファイルの既存経路を維持する。
