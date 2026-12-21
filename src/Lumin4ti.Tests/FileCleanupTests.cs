@@ -1017,7 +1017,8 @@ public sealed class FileCleanupTests
     private static IEnumerable<CleanupTarget> AllStaticTargets() =>
     [
         .. FileCleanupGroups.ShellCacheTargets,
-        .. FileCleanupGroups.OsIndexTargets,
+        .. FileCleanupGroups.SearchIndexTargets,
+        .. FileCleanupGroups.PrefetchTargets,
     ];
 
     [TestMethod]

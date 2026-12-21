@@ -96,6 +96,28 @@ public sealed class AutoSpeedupBundleReloadTests
     }
 
     [TestMethod]
+    public void 祖父の項目がOFFなら孫も操作できず案内を出す()
+    {
+        var category = Create(
+            new LiveToggle("root", true),
+            new LiveToggle("middle", true, parentId: "root"),
+            new LiveToggle("leaf", true, parentId: "middle"));
+        var root = category.Items.Single(i => i.Item.Id == "root");
+        var middle = root.Children.Single();
+        var leaf = middle.Children.Single();
+        root.ApplyState(true);
+        middle.ApplyState(true);
+        leaf.ApplyState(true);
+        Assert.AreEqual(string.Empty, leaf.ParentHintText);
+
+        root.ApplyState(false);
+
+        Assert.IsFalse(middle.CanToggle);
+        Assert.IsFalse(leaf.CanToggle);
+        Assert.AreNotEqual(string.Empty, leaf.ParentHintText);
+    }
+
+    [TestMethod]
     public async Task キャンセル結果でも例外を出さず束ねたカードを読み直す()
     {
         var category = Create(

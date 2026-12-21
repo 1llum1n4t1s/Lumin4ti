@@ -72,6 +72,22 @@ public interface IMaintenanceAction : IMaintenanceItem
         ExecuteAsync(ct);
 }
 
+/// <summary>削除前の走査結果。<paramref name="Count"/> が 1 以上なら利用者の確認を待ってから実行する。</summary>
+public sealed record MaintenanceScanPreview(long Count, MaintenanceActionResult Result);
+
+/// <summary>
+/// 元に戻せない削除を行う実行型項目。先に何も変更せず走査し、利用者が件数を確認してから
+/// <see cref="IMaintenanceAction.ExecuteAsync(CancellationToken)"/> で走査した対象だけを削除する。
+/// 走査していない状態の実行は何も削除しない。
+/// </summary>
+public interface IMaintenanceConfirmedAction : IMaintenanceAction
+{
+    Task<MaintenanceScanPreview> ScanAsync(CancellationToken ct = default);
+
+    /// <summary>確認をやめたときに走査結果を捨てる。</summary>
+    void DiscardScan();
+}
+
 /// <summary>選択肢 1 つ分。<paramref name="Value"/> は永続的な識別子、表示名は UI がローカライズする。</summary>
 /// <param name="Value">設定値の識別子 (数値設定ならその数値の文字列)。</param>
 /// <param name="Label">日本語マスターの表示名。数値のように翻訳が不要なものはそのまま表示される。</param>
@@ -108,11 +124,17 @@ public interface IMaintenanceToggle : IMaintenanceItem
     /// <summary>この項目の標準状態。null は Windows の版・機器・構成による差異、または一律の既定値が未確認であることを表す。現在値や推奨値ではない。</summary>
     bool? DefaultState => null;
 
-    /// <summary>直近の照会値が ON の適用値にも OFF の解除値にも一致しない。状態取得不能とは区別する。</summary>
+    /// <summary>直近の照会値が ON の適用値にも OFF の解除値にも一致しない。状態取得不能とは区別する。OFF と表示する範囲は各トグルが定める。</summary>
     bool IsCustomState => false;
 
     /// <summary>直近の状態照会が不明だった具体的な理由。正常取得時は null。</summary>
     MaintenanceStateDiagnostic? StateDiagnostic => null;
+
+    /// <summary>
+    /// 直近の状態照会で、この PC では設定が意味を持たないと確認できた理由 (機能が無い・前提のサービスが無効など)。
+    /// まとめて適用する項目はこの理由があるとスキップする (失敗に数えない)。読み取り失敗だけでは設定しない。
+    /// </summary>
+    string? NotApplicableReason => null;
 
     /// <summary>現在の適用状態を読み取る。null = 状態を判定できない (非対応環境等)。</summary>
     Task<bool?> GetStateAsync(CancellationToken ct = default);

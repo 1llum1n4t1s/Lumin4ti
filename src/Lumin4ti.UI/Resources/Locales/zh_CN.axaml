@@ -110,12 +110,28 @@
   <x:String x:Key="Text.Action.repair-shell-client-cbs.Desc" xml:space="preserve">重新注册 MicrosoftWindows.Client.CBS —— 提供 Windows 搜索（SearchHost）、文本输入与表情面板（TextInputHost）以及小组件（WebExperienceHost）的系统应用。适用于文件完好但注册信息损坏的情况：搜索框卡住、输入候选不再出现、小组件一片空白。不会卸载任何东西，设置和历史记录也不会丢失。重新注册时常驻进程会先结束，Windows 会在需要时再次启动它们。</x:String>
   <x:String x:Key="Text.Action.store-cache-reset.Label" xml:space="preserve">清除 Microsoft Store 缓存</x:String>
   <x:String x:Key="Text.Action.store-cache-reset.Desc" xml:space="preserve">使用 WSReset 重置 Microsoft Store 缓存。用于 Store 无法打开、下载无进展或反复出现“重试”错误的标准修复方法。应用和账户信息不会被删除。完成后 Store 应用可能会自动打开。</x:String>
-  <x:String x:Key="Text.Action.ssd-trim.Label" xml:space="preserve">SSD TRIM 与可用空间整合</x:String>
-  <x:String x:Key="Text.Action.ssd-trim.Desc" xml:space="preserve">对所有卷执行向 SSD 发送 TRIM 通知（/L）和可用空间整合（/X），以保持 SSD 写入性能并整理可用空间碎片。视驱动器布局而定，可能需要几分钟到几十分钟。运行期间可继续使用电脑。</x:String>
+  <x:String x:Key="Text.Action.ssd-trim.Label" xml:space="preserve">SSD TRIM</x:String>
+  <x:String x:Key="Text.Action.ssd-trim.Desc" xml:space="preserve">对所有卷向 SSD 发送 TRIM 通知（/L），以保持写入性能。不移动可用空间，因此不会增加额外写入。视驱动器布局而定，可能需要几分钟。运行期间可继续使用电脑。</x:String>
   <x:String x:Key="Text.Action.cleanup-shell-cache.Label" xml:space="preserve">重建图标、缩略图和字体缓存</x:String>
   <x:String x:Key="Text.Action.cleanup-shell-cache.Desc" xml:space="preserve">删除文件资源管理器的图标缓存、缩略图缓存和字体缓存，让 Windows 重新生成。这是图标空白或错乱、缩略图不更新、文字显示异常时的常规修复手段。不会强制关闭资源管理器。对于选定且仍在使用的缓存，将在下次Windows启动时从可信安装重新枚举并尝试删除。最多在7天内执行3次；仍被锁定的目标会保留，结果会写入日志。缓存重建期间显示会暂时变慢。</x:String>
-  <x:String x:Key="Text.Action.cleanup-os-index.Label" xml:space="preserve">删除并重建预读数据和搜索索引</x:String>
-  <x:String x:Key="Text.Action.cleanup-os-index.Desc" xml:space="preserve">删除用于加快应用启动的预读数据（Prefetch）和文件资源管理器的搜索索引，让 Windows 重新生成。适用于搜索不出结果或总是命中过期文件的情况。在重建完成前的数十分钟至数小时内，应用启动和搜索都会变慢，后台 CPU 占用也会升高。</x:String>
+  <x:String x:Key="Text.Action.cleanup-os-index.Label" xml:space="preserve">删除并重建搜索索引</x:String>
+  <x:String x:Key="Text.Action.cleanup-os-index.Desc" xml:space="preserve">删除文件资源管理器的搜索索引，让 Windows 重新生成。适用于搜索不出结果或总是命中过期文件的情况。在重建完成前的数十分钟至数小时内，搜索会受限，后台 CPU 占用也会升高。</x:String>
+  <x:String x:Key="Text.Action.repair-dns-cache.Label" xml:space="preserve">清除 DNS 缓存</x:String>
+  <x:String x:Key="Text.Action.repair-dns-cache.Desc" xml:space="preserve">删除 Windows 记住的名称解析结果（DNS 缓存）。适用于地址已变更的网站打不开或仍在使用旧地址的情况。</x:String>
+  <x:String x:Key="Text.Action.repair-invalid-shortcuts.Label" xml:space="preserve">删除无效的快捷方式</x:String>
+  <x:String x:Key="Text.Action.repair-invalid-shortcuts.Desc" xml:space="preserve">仅删除桌面和“开始”菜单中已确认目标不存在的快捷方式。会先统计数量，经您确认后才删除。删除后无法还原。</x:String>
+  <x:String x:Key="Text.Action.repair-invalid-tasks.Label" xml:space="preserve">删除无效的计划任务</x:String>
+  <x:String x:Key="Text.Action.repair-invalid-tasks.Desc" xml:space="preserve">仅删除任务计划程序中已确认执行文件不存在的任务（不包括 Windows 和 Lumin4ti 的任务）。会先统计数量，经您确认后才删除。删除后无法还原。</x:String>
+  <x:String x:Key="Text.Action.sysmain-service.Label" xml:space="preserve">SysMain（原 Superfetch）服务</x:String>
+  <x:String x:Key="Text.Action.sysmain-service.Desc" xml:space="preserve">ON 将服务恢复为 Windows 默认（自动启动）并运行；OFF 将其禁用并停止。禁用期间，内存压缩、页面合并、应用启动预取、UWP 预启动和操作记录器 API 无法切换，也不会生效（压缩带来的内存节省会消失）。建议：ON。</x:String>
+  <x:String x:Key="Text.Action.prefetch-reset.Label" xml:space="preserve">删除并重建 Prefetch 数据</x:String>
+  <x:String x:Key="Text.Action.prefetch-reset.Desc" xml:space="preserve">删除用于加快应用启动的预读数据（Prefetch），让 Windows 重新生成。如果 SysMain 正在运行，仅在删除期间停止它。如果已停止或禁用，则不会启动它（在它运行之前数据不会重新生成）。重建完成前应用启动会变慢。</x:String>
+  <x:String x:Key="Text.Note.ParentOff" xml:space="preserve">由于“{0}”为 OFF，无法使用</x:String>
+  <x:String x:Key="Text.Note.ParentUnknown" xml:space="preserve">由于无法确认“{0}”的状态，无法使用</x:String>
+  <x:String x:Key="Text.Confirm.ActionDelete" xml:space="preserve">找到 {0} 项。删除后无法撤销。</x:String>
+  <x:String x:Key="Text.Status.ConfirmPending" xml:space="preserve">{0}：删除前请确认</x:String>
+  <x:String x:Key="Text.Toggle.SysMainDisabled" xml:space="preserve">SysMain 服务已禁用，因此无法读取此项目。</x:String>
+  <x:String x:Key="Text.Toggle.SysMainQueryFailed" xml:space="preserve">无法获取 SysMain 服务的状态。详情请查看日志。</x:String>
 
   <!-- ===== Actions: Performance ===== -->
   <x:String x:Key="Text.Action.mmagent-memory-compression.Label" xml:space="preserve">内存压缩</x:String>
@@ -132,7 +148,7 @@
   <x:String x:Key="Text.Action.paging-executive-reset.Label" xml:space="preserve">将内核分页设置重置为默认</x:String>
   <x:String x:Key="Text.Action.paging-executive-reset.Desc" xml:space="preserve">删除优化工具常写入的 DisablePagingExecutive（使内核代码始终驻留在 RAM 中的设置），还原为 Windows 默认的分页行为。该设置在现代 Windows 上益处甚微，还可能浪费内存。在未设置该项的电脑上不执行任何操作。</x:String>
   <x:String x:Key="Text.Action.vbs-hvci-off.Label" xml:space="preserve">禁用 VBS / HVCI（节省 1–2 GB 内存）</x:String>
-  <x:String x:Key="Text.Action.vbs-hvci-off.Desc" xml:space="preserve">禁用基于虚拟化的安全（VBS）和虚拟机监控程序强制代码完整性（HVCI），释放始终预留的约 1–2 GB 内存。这是与安全性的权衡；如果你使用 Hyper-V、WSL2、Windows Sandbox、Docker Desktop 或 Credential Guard，请保持 OFF（默认）。 OFF 会删除 BCD 和注册表中的显式设置，交由 Windows 默认设置和策略决定。不保存或恢复之前的设置。</x:String>
+  <x:String x:Key="Text.Action.vbs-hvci-off.Desc" xml:space="preserve">禁用基于虚拟化的安全（VBS）和虚拟机监控程序强制代码完整性（HVCI），释放始终预留的约 1–2 GB 内存。这是与安全性的权衡；如果你使用 Hyper-V、WSL2、Windows Sandbox、Docker Desktop 或 Credential Guard，请保持 OFF（默认）。 OFF 会将 VBS 和 HVCI 明确指定为启用，并删除 BCD 和 Credential Guard 的设置。在装有不兼容驱动程序的电脑上，HVCI 会阻止该驱动程序加载，Windows 可能无法启动。不保存或恢复之前的设置；实际状态还取决于硬件和组织策略。</x:String>
   <x:String x:Key="Text.Action.uwp-background-off.Label" xml:space="preserve">UWP后台运行</x:String>
   <x:String x:Key="Text.Action.uwp-background-off.Desc" xml:space="preserve">全部OFF禁止当前已安装的Store（UWP）应用在后台运行；全部ON明确允许后台运行。ON不是恢复Windows默认设置。安装新应用后请重新执行。不会保存或恢复以前的各应用设置。 仅更改各应用设置。实际是否允许或禁止还取决于Windows全局设置、组织策略和应用自身的限制。</x:String>
   <x:String x:Key="Text.Action.recall-off.Label" xml:space="preserve">禁用 Windows Recall</x:String>
@@ -146,9 +162,9 @@
   <x:String x:Key="Text.Action.rdp-framerate.Label" xml:space="preserve">将远程桌面设为 60 FPS</x:String>
   <x:String x:Key="Text.Action.rdp-framerate.Desc" xml:space="preserve">缩短远程桌面连接的绘制帧间隔（DWMFRAMEINTERVAL=15），将默认的约 30 FPS 提升到约 60 FPS。此设置适用于作为被连接一方的本机。带宽占用会增加。OFF 会还原为默认帧率。</x:String>
   <x:String x:Key="Text.Action.auto-speedup.Label" xml:space="preserve">一键自动加速设置</x:String>
-  <x:String x:Key="Text.Action.auto-speedup.Desc" xml:space="preserve">一次性应用推荐的加速设置。开启内存压缩和页面合并，关闭应用启动预取（在 SSD 上效果很小），关闭 Edge 的后台运行和电源节流，并解除启动应用的启动延迟；然后将电源计划重置为 Windows 默认值并启用“平衡”。已处于目标状态的项目不会更改。结果会反映在各项目的卡片上；如需还原，请在各卡片上单独切换。电源计划重置每次都会执行：您创建的自定义电源计划会被删除，笔记本专用的电源设置也会恢复为默认值。由于会关闭 Edge 的后台运行，Edge 的启动会稍慢，扩展程序的通知也将无法送达。在笔记本上，部分项目会增加电池消耗，电源节流的更改需重启后生效。关闭应用启动预取后，操作记录器也会随之停用。随后将 Windows 11 的电源模式设为“最佳性能”（笔记本上电池消耗会增加）。最后设置关闭显示器和睡眠的时间：接通电源时 120 分钟后关闭显示器、从不睡眠；使用电池时 15 分钟后关闭显示器、30 分钟后睡眠。最后会重置 DWM (桌面窗口管理器)，因此屏幕会短暂变暗或闪烁。</x:String>
+  <x:String x:Key="Text.Action.auto-speedup.Desc" xml:space="preserve">一次性应用推荐的加速设置。开启内存压缩和页面合并；关闭应用启动预取和 UWP 预启动；关闭 Edge 后台运行、Windows Recall、电源节流和启动应用的启动延迟；批量禁止 UWP 后台运行。随后修复损坏的系统文件夹名称、重置通知区域图标缓存、重置内核分页设置、优化 NVIDIA GPU 中断分配并对环境变量 Path 排序。最后重置电源计划，将电源模式设为接通电源时“最佳性能”、使用电池时“最佳能效”，设置关闭显示器和睡眠时间（接通电源：120 分钟 / 从不；电池：15 / 30 分钟），重置 DWM（屏幕会闪烁）并重启资源管理器。已处于目标状态的项目不会更改，此电脑无法使用的项目（没有 Recall、SysMain 已禁用）会跳过。不会启用 SysMain。注意：您创建的自定义电源计划会被删除；应用商店应用将无法在后台通知和同步；通知区域图标的自定义设置会重置一次；用户和系统的 Path 会去重并按升序排序（会备份），可能改变最先找到的程序；Recall、电源节流、分页和 NVIDIA 在重启后生效。如需还原，请在各卡片上单独切换。</x:String>
   <x:String x:Key="Text.Action.power-plan-reset.Label" xml:space="preserve">重置电源计划</x:String>
-  <x:String x:Key="Text.Action.power-plan-reset.Desc" xml:space="preserve">将电源计划重置为 Windows 默认值并启用“平衡”。您创建的自定义电源计划会被删除，笔记本专用的电源设置（包括厂商设置）也会恢复为默认值。每次执行都会重置，且无法撤销。如果您使用自定义电源计划，请不要执行。随后将 Windows 11 的电源模式设为“最佳性能”（笔记本上电池消耗会增加）。最后设置关闭显示器和睡眠的时间：接通电源时 120 分钟后关闭显示器、从不睡眠；使用电池时 15 分钟后关闭显示器、30 分钟后睡眠。</x:String>
+  <x:String x:Key="Text.Action.power-plan-reset.Desc" xml:space="preserve">将电源计划重置为 Windows 默认值并启用“平衡”。您创建的自定义电源计划会被删除，笔记本专用的电源设置（包括厂商设置）也会恢复为默认值。每次执行都会重置，且无法撤销。如果您使用自定义电源计划，请不要执行。随后将 Windows 11 的电源模式设为接通电源时“最佳性能”、使用电池时“最佳能效”（在 Windows 10 等系统上，只设置执行时所用电源对应的一侧）。最后设置关闭显示器和睡眠的时间：接通电源时 120 分钟后关闭显示器、从不睡眠；使用电池时 15 分钟后关闭显示器、30 分钟后睡眠。</x:String>
   <x:String x:Key="Text.Action.dwm-reset.Label" xml:space="preserve">重置 DWM</x:String>
   <x:String x:Key="Text.Action.dwm-reset.Desc" xml:space="preserve">重新启动桌面窗口管理器 (dwm.exe)。有助于解决显示异常和闪烁。屏幕可能会短暂变暗或闪烁，已打开的窗口也可能短暂显示异常。Windows 会自动重新启动它，因此没有需要撤销的操作。</x:String>
   <x:String x:Key="Text.Action.startup-speedup.Label" xml:space="preserve">移除启动应用的启动延迟</x:String>
@@ -551,16 +567,10 @@
   <x:String x:Key="Text.Cleanup.Rule.windows.etl-trace-logs" xml:space="preserve">ETL 跟踪日志</x:String>
   <x:String x:Key="Text.Cleanup.Rule.windows.defender-support-logs" xml:space="preserve">Microsoft Defender 诊断日志</x:String>
   <x:String x:Key="Text.Cleanup.Rule.windows.thumbnail-cache" xml:space="preserve">缩略图缓存</x:String>
-  <x:String x:Key="Text.Cleanup.Rule.windows.icon-cache" xml:space="preserve">图标缓存</x:String>
-  <x:String x:Key="Text.Cleanup.Rule.windows.font-cache" xml:space="preserve">Windows 字体缓存</x:String>
   <x:String x:Key="Text.Cleanup.Rule.windows.remote-desktop-cache" xml:space="preserve">远程桌面位图缓存</x:String>
   <x:String x:Key="Text.Cleanup.Rule.windows.directx-shader-cache" xml:space="preserve">DirectX 着色器缓存</x:String>
-  <x:String x:Key="Text.Cleanup.Rule.windows.prefetch" xml:space="preserve">旧的 Prefetch 数据</x:String>
   <x:String x:Key="Text.Cleanup.Rule.windows.recycle-bin" xml:space="preserve">回收站</x:String>
-  <x:String x:Key="Text.Cleanup.Rule.windows.dns-cache" xml:space="preserve">DNS 解析程序缓存</x:String>
   <x:String x:Key="Text.Cleanup.Rule.windows.network-usage" xml:space="preserve">网络使用情况历史记录</x:String>
-  <x:String x:Key="Text.Cleanup.Rule.windows.invalid-shortcuts" xml:space="preserve">无效的快捷方式和“开始”菜单项</x:String>
-  <x:String x:Key="Text.Cleanup.Rule.windows.invalid-scheduled-tasks" xml:space="preserve">无效的计划任务</x:String>
   <x:String x:Key="Text.Cleanup.Rule.windows.internet-cache" xml:space="preserve">Internet 缓存（WinINet）</x:String>
   <x:String x:Key="Text.Cleanup.Rule.windows.office-addin-cache" xml:space="preserve">Office 加载项缓存</x:String>
   <x:String x:Key="Text.Cleanup.Rule.windows.cryptnet-url-cache" xml:space="preserve">证书 URL 缓存（CryptnetUrlCache）</x:String>
@@ -849,7 +859,6 @@
   <x:String x:Key="Text.Cleanup.Rule.legacy.windows-delivery-optimization-cache" xml:space="preserve">传递优化缓存</x:String>
   <x:String x:Key="Text.Cleanup.Rule.legacy.windows-etl-logs" xml:space="preserve">ETL 跟踪日志 (Logs 和 LogFiles 文件夹)</x:String>
   <x:String x:Key="Text.Cleanup.Rule.legacy.windows-system-temp" xml:space="preserve">Windows 系统服务临时文件 (SystemTemp)</x:String>
-  <x:String x:Key="Text.Cleanup.Rule.legacy.windows-icon-cache-root" xml:space="preserve">旧版图标缓存文件 (IconCache.db)</x:String>
   <x:String x:Key="Text.Cleanup.Rule.legacy.app-cursor-cached-data" xml:space="preserve">Cursor 缓存数据 (CachedData)</x:String>
   <x:String x:Key="Text.Cleanup.Rule.legacy.package-npm-cache" xml:space="preserve">npm 缓存 (用户文件夹中的 .npm)</x:String>
   <x:String x:Key="Text.Cleanup.Rule.legacy.browser-chrome-shared" xml:space="preserve">Google Chrome 共享缓存和临时文件</x:String>

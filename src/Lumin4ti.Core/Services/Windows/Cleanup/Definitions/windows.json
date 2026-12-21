@@ -259,58 +259,6 @@
       ]
     },
     {
-      "id": "windows.icon-cache",
-      "name": "Icon cache",
-      "nameKey": "Text.Cleanup.Rule.windows.icon-cache",
-      "kind": "cache",
-      "category": "windows",
-      "scope": "user",
-      "recommended": true,
-      "impact": "junk",
-      "warningKey": null,
-      "engine": null,
-      "detect": [
-        { "path": "%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer" }
-      ],
-      "targets": [
-        { "type": "files", "path": "%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer", "pattern": "iconcache_*.db" }
-      ],
-      "processes": [],
-      "services": [],
-      "legacy": ["cleanup-shell-cache|Windows Explorer"],
-      "evidence": [
-        { "tier": "B", "url": "https://rtech.support/guides/rebuilding-icon-cache/", "checked": "2026-11-25" },
-        { "tier": "B", "url": "https://www.ninjaone.com/blog/how-to-rebuild-the-icon-cache-in-windows/", "checked": "2026-11-25" }
-      ]
-    },
-    {
-      "id": "windows.font-cache",
-      "name": "Windows font cache",
-      "nameKey": "Text.Cleanup.Rule.windows.font-cache",
-      "kind": "cache",
-      "category": "windows",
-      "scope": "machine",
-      "recommended": false,
-      "impact": "rebuild",
-      "warningKey": null,
-      "engine": null,
-      "detect": [
-        { "path": "%SystemRoot%\\ServiceProfiles\\LocalService\\AppData\\Local\\FontCache" }
-      ],
-      "targets": [
-        { "type": "contents", "path": "%SystemRoot%\\ServiceProfiles\\LocalService\\AppData\\Local\\FontCache" },
-        { "type": "files", "path": "%SystemRoot%\\System32", "pattern": "FNTCACHE.DAT" }
-      ],
-      "processes": [],
-      "services": ["FontCache", "FontCache3.0.0.0"],
-      "legacy": ["cleanup-shell-cache|Windows Font Cache"],
-      "evidence": [
-        { "tier": "B", "url": "https://winaero.com/rebuild-font-cache-windows-10/", "checked": "2026-11-25" },
-        { "tier": "B", "url": "https://www.thewindowsclub.com/rebuild-font-cache-in-windows", "checked": "2026-11-25" },
-        { "tier": "B", "url": "https://www.tenforums.com/tutorials/54452-rebuild-font-cache-windows-10-a.html", "checked": "2026-11-25" }
-      ]
-    },
-    {
       "id": "windows.remote-desktop-cache",
       "name": "Remote Desktop bitmap cache",
       "nameKey": "Text.Cleanup.Rule.windows.remote-desktop-cache",
@@ -361,31 +309,6 @@
       ]
     },
     {
-      "id": "windows.prefetch",
-      "name": "Old Prefetch data",
-      "nameKey": "Text.Cleanup.Rule.windows.prefetch",
-      "kind": "cache",
-      "category": "windows",
-      "scope": "machine",
-      "recommended": false,
-      "impact": "rebuild",
-      "warningKey": null,
-      "engine": null,
-      "detect": [
-        { "path": "%SystemRoot%\\Prefetch" }
-      ],
-      "targets": [
-        { "type": "files", "path": "%SystemRoot%\\Prefetch", "pattern": "*.pf", "olderThanDays": 30 }
-      ],
-      "processes": [],
-      "services": [],
-      "legacy": [],
-      "evidence": [
-        { "tier": "B", "url": "https://isc.sans.edu/diary/29168", "checked": "2026-11-25" },
-        { "tier": "B", "url": "https://sethenoka.com/prefetch-execution-evidence-and-its-limits/", "checked": "2026-11-25" }
-      ]
-    },
-    {
       "id": "windows.recycle-bin",
       "name": "Recycle Bin",
       "nameKey": "Text.Cleanup.Rule.windows.recycle-bin",
@@ -407,30 +330,6 @@
       "legacy": [],
       "evidence": [
         { "tier": "A", "url": "https://learn.microsoft.com/en-us/windows/win32/api/shellapi/nf-shellapi-shemptyrecyclebina", "checked": "2026-11-25" }
-      ]
-    },
-    {
-      "id": "windows.dns-cache",
-      "name": "DNS resolver cache",
-      "nameKey": "Text.Cleanup.Rule.windows.dns-cache",
-      "kind": "cache",
-      "category": "windows",
-      "scope": "machine",
-      "recommended": true,
-      "impact": "junk",
-      "warningKey": null,
-      "engine": null,
-      "detect": [
-        { "path": "%SystemRoot%\\System32" }
-      ],
-      "targets": [
-        { "type": "handler", "handler": "dnsCache" }
-      ],
-      "processes": [],
-      "services": [],
-      "legacy": [],
-      "evidence": [
-        { "tier": "A", "url": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/ipconfig", "checked": "2026-11-25" }
       ]
     },
     {
@@ -456,54 +355,6 @@
       "evidence": [
         { "tier": "B", "url": "https://www.magnetforensics.com/blog/srum-forensic-analysis-of-windows-system-resource-utilization-monitor/", "checked": "2026-11-25" },
         { "tier": "B", "url": "https://www.forensafe.com/blogs/srudb.html", "checked": "2026-11-25" }
-      ]
-    },
-    {
-      "id": "windows.invalid-shortcuts",
-      "name": "Invalid shortcuts and Start menu entries",
-      "nameKey": "Text.Cleanup.Rule.windows.invalid-shortcuts",
-      "kind": "other",
-      "category": "windows",
-      "scope": "user",
-      "recommended": false,
-      "impact": "junk",
-      "warningKey": null,
-      "engine": null,
-      "detect": [
-        { "path": "%APPDATA%\\Microsoft\\Windows\\Start Menu\\Programs" }
-      ],
-      "targets": [
-        { "type": "handler", "handler": "invalidShortcut" }
-      ],
-      "processes": [],
-      "services": [],
-      "legacy": [],
-      "evidence": [
-        { "tier": "A", "url": "https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-shllink/16cb4ca1-9339-4d0c-a68d-bf1d6cc0f943", "checked": "2026-11-25" }
-      ]
-    },
-    {
-      "id": "windows.invalid-scheduled-tasks",
-      "name": "Invalid scheduled tasks",
-      "nameKey": "Text.Cleanup.Rule.windows.invalid-scheduled-tasks",
-      "kind": "other",
-      "category": "windows",
-      "scope": "machine",
-      "recommended": false,
-      "impact": "junk",
-      "warningKey": null,
-      "engine": null,
-      "detect": [
-        { "path": "%SystemRoot%\\System32\\Tasks" }
-      ],
-      "targets": [
-        { "type": "handler", "handler": "invalidScheduledTask" }
-      ],
-      "processes": [],
-      "services": [],
-      "legacy": [],
-      "evidence": [
-        { "tier": "A", "url": "https://learn.microsoft.com/en-us/windows/win32/taskschd/execaction", "checked": "2026-11-25" }
       ]
     },
     {

@@ -100,7 +100,7 @@ public class MainWindowViewModel : ObservableObject, IDisposable
         Version = version;
         _items = new[] { Update, Cleanup.Other, Repair, Performance, System, Organize }
             .SelectMany(category => category.Items)
-            .SelectMany(item => new[] { item }.Concat(item.Children)).ToArray();
+            .SelectMany(Flatten).ToArray();
         _operations = [.. _items, .. Cleanup.Operations];
         CancelProcessingCommand = new RelayCommand(CancelProcessing, () => CanCancelProcessing);
         _operationCoordinator.StateChanged += OnOperationStateChanged;
@@ -117,6 +117,9 @@ public class MainWindowViewModel : ObservableObject, IDisposable
         // 起動描画をブロックするのを防ぐ。
         _ = Task.Run(() => RunInitialStateLoadAndUpdateAsync(ReloadAllStatesAsync, Version.Initialize));
     }
+
+    private static IEnumerable<CommandItemViewModel> Flatten(CommandItemViewModel item) =>
+        item.Children.SelectMany(Flatten).Prepend(item);
 
     /// <summary>状態を読み直した直近時刻 (再アクティブのたびに外部プロセスを起こさないための間隔管理)。</summary>
     private long _lastStateLoadAt;

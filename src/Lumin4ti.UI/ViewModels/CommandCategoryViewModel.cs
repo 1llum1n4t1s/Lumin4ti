@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
@@ -64,7 +65,7 @@ public partial class CommandCategoryViewModel : ObservableObject
         _captionFallback = caption;
         var all = catalog.Items
             .Where(i => i.Category == category)
-            .Select(i => new CommandItemViewModel(i, RunActionAsync, SetToggleAsync, SetChoiceAsync, ApplyBatchAsync))
+            .Select(i => new CommandItemViewModel(i, RunActionAsync, SetToggleAsync, SetChoiceAsync, ApplyBatchAsync, ConfirmActionAsync))
             .ToList();
 
         // 前提設定を持つ項目 (ParentId) は親カードの中へ入れ子表示する。
@@ -256,6 +257,9 @@ public partial class CommandCategoryViewModel : ObservableObject
         }
     }
 
+    private static IEnumerable<CommandItemViewModel> Descendants(CommandItemViewModel item) =>
+        item.Children.SelectMany(child => Descendants(child).Prepend(child));
+
     /// <summary>
     /// 親の切り替えで連動して変わった子の表示を読み直す。子の型 (トグル / 選択式) を問わず扱い、
     /// 将来トグルの子を足したときに片方だけ更新されない状態を作らない。
@@ -314,8 +318,45 @@ public partial class CommandCategoryViewModel : ObservableObject
     }
 
     private Task RunActionAsync(CommandItemViewModel item) =>
-        RunActionAsync(item, "実行", () => App.Text("Button.Run", "実行"),
-            (progress, ct) => ((IMaintenanceAction)item.Item).ExecuteAsync(progress, ct));
+        item.Item is IMaintenanceConfirmedAction confirmed
+            ? ScanForConfirmationAsync(item, confirmed)
+            : RunActionAsync(item, "実行", () => App.Text("Button.Run", "実行"),
+                (progress, ct) => ((IMaintenanceAction)item.Item).ExecuteAsync(progress, ct));
+
+    /// <summary>削除の前に件数を調べる。見つかった場合は確認を待ち、この時点では何も削除しない。</summary>
+    private async Task ScanForConfirmationAsync(CommandItemViewModel item, IMaintenanceConfirmedAction action)
+    {
+        MaintenanceScanPreview? preview = null;
+        item.PendingDeletionCount = 0;
+        await RunActionAsync(item, "確認", () => App.Text("Button.Run", "実行"), async (_, ct) =>
+        {
+            preview = await action.ScanAsync(ct);
+            item.PendingDeletionCount = preview.Count;
+            return preview.Result;
+        });
+
+        if (preview is { Count: > 0, Result.Status: MaintenanceActionStatus.Success } && item.PendingDeletionCount > 0)
+        {
+            // 確認待ちを「完了」と表示しない。
+            var detail = preview.Result.Detail.Trim();
+            item.ResultText = detail;
+            SetStatus(() => App.Text("Status.ConfirmPending", "{0}: 削除する前に確認してください", item.Label));
+        }
+    }
+
+    private Task ConfirmActionAsync(CommandItemViewModel item)
+    {
+        if (item.Item is not IMaintenanceConfirmedAction action || item.PendingDeletionCount <= 0 || item.IsRunning)
+        {
+            return Task.CompletedTask;
+        }
+
+        return RunActionAsync(item, "削除", () => App.Text("Button.Run", "実行"), (progress, ct) =>
+        {
+            item.PendingDeletionCount = 0;
+            return action.ExecuteAsync(progress, ct);
+        });
+    }
 
     private Task ApplyBatchAsync(CommandItemViewModel item, bool enabled) =>
         RunActionAsync(item, enabled ? "一括ON" : "一括OFF",
@@ -469,8 +510,15 @@ public partial class CommandCategoryViewModel : ObservableObject
 
             item.ApplyState(actualState);
 
-            // 親を切り替えると OS 側で子設定も連動して変わるため、子の表示を読み直す。
-            foreach (var child in item.Children)
+            // 親を切り替えると OS 側で子設定も連動して変わるため、子・孫の表示を読み直す。
+            var descendants = Descendants(item).ToList();
+            foreach (var provider in descendants.Select(d => d.Item).OfType<MmAgentFeatureToggle>()
+                         .Select(t => t.StateProvider).Distinct())
+            {
+                provider.ResetSnapshot();
+            }
+
+            foreach (var child in descendants)
             {
                 await ReloadChildAsync(child);
             }

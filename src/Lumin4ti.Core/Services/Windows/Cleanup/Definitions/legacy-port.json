@@ -774,15 +774,6 @@
       "evidence": [ { "tier": "L", "url": "", "checked": "2026-11-26" } ]
     },
     {
-      "id": "legacy.windows-icon-cache-root", "name": "Legacy icon cache file (IconCache.db)", "nameKey": "Text.Cleanup.Rule.legacy.windows-icon-cache-root", "kind": "cache", "category": "windows", "scope": "user",
-      "recommended": true, "impact": "junk", "warningKey": null, "engine": null,
-      "detect": [ { "path": "%LOCALAPPDATA%\\Microsoft\\Windows\\Explorer" } ],
-      "targets": [ { "type": "files", "path": "%LOCALAPPDATA%", "pattern": "IconCache.db" } ],
-      "processes": [], "services": [],
-      "legacy": [ "cleanup-shell-cache|Windows Explorer" ],
-      "evidence": [ { "tier": "L", "url": "", "checked": "2026-11-26" } ]
-    },
-    {
       "id": "legacy.windows-edgeupdate-log", "name": "Microsoft Edge Update", "nameKey": null, "kind": "log", "category": "windows", "scope": "machine",
       "recommended": true, "impact": "junk", "warningKey": null, "engine": null,
       "detect": [ { "path": "%ProgramData%\\Microsoft\\EdgeUpdate\\Log" } ],

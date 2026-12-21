@@ -643,7 +643,7 @@ internal static class Program
 
     private static async Task<string> VbsDefaultsWorkflow()
     {
-        var custom = VirtualizationSecuritySnapshot.Default() with
+        var custom = VirtualizationSecuritySnapshot.Enabled() with
         {
             HypervisorLaunchType = BcdValueSnapshot.Present("Auto"),
             Hvci = RegistryValueSnapshot.Dword(2),
@@ -653,11 +653,11 @@ internal static class Program
         Require(await toggle.GetStateAsync() == false && (await toggle.SetStateAsync(true)).Success && platform.State.IsFullyApplied,
             "VBS custom state could not be applied");
         Require((await new VirtualizationSecurityToggle(platform).SetStateAsync(false)).Success &&
-            platform.State.EquivalentTo(VirtualizationSecuritySnapshot.Default()), "VBS OFF restored custom values instead of deleting overrides");
+            platform.State.EquivalentTo(VirtualizationSecuritySnapshot.Enabled()), "VBS OFF did not write the enabled state");
         platform.State = custom; platform.FailAfterComponent = VirtualizationSecurityComponent.Hvci;
         Require(!(await new VirtualizationSecurityToggle(platform).SetStateAsync(true)).Success && platform.State.EquivalentTo(custom),
             "VBS partial failure did not compensate immediate snapshot");
-        return "Actual VBS fake platform: ON applied all components; fresh OFF removed BCD/three registry overrides; injected partial failure compensated current custom values in memory";
+        return "Actual VBS fake platform: ON applied all components; fresh OFF removed BCD/LSA overrides and enabled VBS/HVCI; injected partial failure compensated current custom values in memory";
     }
 
     private static Task<string> TogglePersistenceBoundaryWorkflow()

@@ -17,15 +17,29 @@ public enum WindowsServiceState
     Transitioning,
 }
 
+/// <summary>サービスの開始の種類 (サービスのレジストリ値 <c>Start</c>)。</summary>
+public enum WindowsServiceStartType
+{
+    Boot = 0,
+    System = 1,
+    Automatic = 2,
+    Manual = 3,
+    Disabled = 4,
+}
+
 /// <summary>
 /// サービスの状態照会を Service Control Manager から直接行う。
-/// 状態取得は C# ネイティブ (advapi32)、停止・開始だけ net.exe を使う
+/// 状態と開始の種類の照会・変更は C# ネイティブ (advapi32)、停止・開始だけ net.exe を使う
 /// (依存サービスの停止は拒否し、指定されたサービスだけを扱う)。
 /// </summary>
 [SupportedOSPlatform("windows")]
 public static class WindowsServiceControl
 {
     private const uint ScManagerConnect = 0x0001;
+    private const uint ServiceQueryConfig = 0x0001;
+    private const uint ServiceChangeConfig = 0x0002;
+    private const uint ServiceNoChange = 0xFFFFFFFF;
+    private const int ErrorInsufficientBuffer = 122;
     private const uint ServiceQueryStatus = 0x0004;
     private const uint ServiceEnumerateDependents = 0x0008;
     private const uint ServiceStopped = 0x00000001;
@@ -101,6 +115,71 @@ public static class WindowsServiceControl
         {
             LoggerBootstrap.Log.Info($"{serviceName} の状態を取得できませんでした: {ex.Message}");
             return null;
+        }
+    }
+
+    /// <summary>開始の種類を SCM (QueryServiceConfigW) から読む。サービスが無い・読めない場合は null。</summary>
+    public static WindowsServiceStartType? TryQueryStartType(string serviceName)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(serviceName);
+        try
+        {
+            using var manager = OpenSCManager(null, null, ScManagerConnect);
+            if (manager.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+            using var service = OpenService(manager, serviceName, ServiceQueryConfig);
+            if (service.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+
+            // 大きさ 0 で呼んで必要なバイト数を得る。
+            QueryServiceConfig(service, 0, 0, out var size);
+            var error = Marshal.GetLastWin32Error();
+            if (error != ErrorInsufficientBuffer) throw new Win32Exception(error);
+
+            var buffer = Marshal.AllocHGlobal((int)size);
+            try
+            {
+                if (!QueryServiceConfig(service, buffer, size, out _)) throw new Win32Exception(Marshal.GetLastWin32Error());
+                // QUERY_SERVICE_CONFIGW の先頭は dwServiceType、次が dwStartType (どちらも DWORD)。
+                var value = (WindowsServiceStartType)Marshal.ReadInt32(buffer, sizeof(int));
+                return Enum.IsDefined(value) ? value : null;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+        catch (Win32Exception ex)
+        {
+            LoggerBootstrap.Log.Info($"{serviceName} の開始の種類を取得できませんでした: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// 開始の種類を SCM (ChangeServiceConfigW) で変える。成功は null、失敗は理由を返す。
+    /// 反映されたかは呼び出し側が <see cref="TryQueryStartType"/> で読み直して確かめる。
+    /// </summary>
+    internal static string? TrySetStartType(string serviceName, WindowsServiceStartType startType)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(serviceName);
+        try
+        {
+            using var manager = OpenSCManager(null, null, ScManagerConnect);
+            if (manager.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+            using var service = OpenService(manager, serviceName, ServiceChangeConfig);
+            if (service.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+            if (!ChangeServiceConfig(service, ServiceNoChange, (uint)startType, ServiceNoChange,
+                    null, null, 0, null, null, null, null))
+            {
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            }
+
+            return null;
+        }
+        catch (Win32Exception ex)
+        {
+            var reason = CommandFailureDiagnostic.Sanitize(ex.Message);
+            LoggerBootstrap.Log.Error($"{serviceName} の開始の種類を変更できませんでした: {reason}");
+            return reason;
         }
     }
 
@@ -288,6 +367,20 @@ public static class WindowsServiceControl
     private static extern bool EnumDependentServices(
         SafeServiceHandle service, uint state, nint buffer, uint bufferSize,
         out uint bytesNeeded, out uint servicesReturned);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("advapi32.dll", EntryPoint = "QueryServiceConfigW", ExactSpelling = true, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryServiceConfig(
+        SafeServiceHandle service, nint buffer, uint bufferSize, out uint bytesNeeded);
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("advapi32.dll", EntryPoint = "ChangeServiceConfigW", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ChangeServiceConfig(
+        SafeServiceHandle service, uint serviceType, uint startType, uint errorControl,
+        string? binaryPathName, string? loadOrderGroup, nint tagId, string? dependencies,
+        string? serviceStartName, string? password, string? displayName);
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("advapi32.dll", ExactSpelling = true)]

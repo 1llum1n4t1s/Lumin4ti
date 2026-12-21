@@ -1,10 +1,12 @@
 using System.Runtime.Versioning;
 using Lumin4ti.Core.Interfaces;
+using Lumin4ti.Core.Models;
 
 namespace Lumin4ti.Core.Services.Windows.Actions;
 
 /// <summary>
-/// 旧クリーンアップ画面に残している固定グループのカタログ (アイコン・サムネイル・フォントのキャッシュ再構築、先読み・検索インデックスの再構築)。
+/// 固定の再構築グループのカタログ。アイコン・サムネイル・フォントのキャッシュと検索インデックスは不具合の修復、
+/// 先読みデータ (Prefetch) はパフォーマンスに置く。
 /// 一時ファイル・アプリ・パッケージ・ブラウザー・Windows Update のキャッシュは新しいクリーンアップ画面の規則へ移した。
 /// 認証情報・鍵・アプリ設定を持つフォルダ (.gnupg / .aws / .config 等) は
 /// 再生成できないため、意図的にどのグループにも含めていない。
@@ -12,7 +14,7 @@ namespace Lumin4ti.Core.Services.Windows.Actions;
 [SupportedOSPlatform("windows")]
 public static class FileCleanupGroups
 {
-    /// <summary>カタログへ登録するグループ (この順に画面へ並ぶ)。</summary>
+    /// <summary>修復カテゴリへ登録するグループ (この順に画面へ並ぶ)。</summary>
     public static IEnumerable<IMaintenanceItem> CreateAll(
         ICommandExecutor executor,
         ICleanupPreferences? preferences = null,
@@ -23,7 +25,7 @@ public static class FileCleanupGroups
         return
         [
             CreateShellCache(executor, preferences, rebootScheduler),
-            CreateOsIndex(executor, preferences),
+            CreateSearchIndex(executor, preferences),
         ];
     }
 
@@ -65,34 +67,54 @@ public static class FileCleanupGroups
         checkListKeySelector: GetShellCacheGroupName,
         rebootScheduler: rebootScheduler ?? new RebootCacheCleanupService(executor));
 
-    // ═══ 先読み・検索インデックス ═══
+    // ═══ 検索インデックス・先読みデータ ═══
 
-    internal static readonly CleanupTarget[] OsIndexTargets =
+    /// <summary>
+    /// 検索インデックスと Prefetch を 1 項目で扱っていたときの項目 Id。検索インデックスはこの Id を引き継ぎ、
+    /// Prefetch の除外設定もこの Id の下に保存し続ける (利用者が外した対象を外したままにする)。
+    /// </summary>
+    private const string SearchIndexId = "cleanup-os-index";
+
+    internal static readonly CleanupTarget[] SearchIndexTargets =
     [
-        CleanupTarget.Folder(@"%SystemRoot%\Prefetch"),
         CleanupTarget.Contents(@"%ProgramData%\Microsoft\Search\Data\Applications\Windows"),
     ];
 
-    internal static string GetOsIndexGroupName(CleanupTarget target) =>
-        target.RawPath switch
-        {
-            @"%SystemRoot%\Prefetch" => "Prefetch",
-            @"%ProgramData%\Microsoft\Search\Data\Applications\Windows" => "Windows Search",
-            _ => FileCleanupAction.DescribeTarget(target),
-        };
+    internal static readonly CleanupTarget[] PrefetchTargets =
+    [
+        CleanupTarget.Folder(@"%SystemRoot%\Prefetch"),
+    ];
 
-    internal static readonly string[] OsIndexServices = ["SysMain", "wsearch"];
+    internal static readonly string[] SearchIndexServices = ["wsearch"];
 
-    internal static FileCleanupAction CreateOsIndex(ICommandExecutor executor, ICleanupPreferences? preferences = null) => new(
-        id: "cleanup-os-index",
-        label: "先読みデータと検索インデックスを削除して再構築",
+    /// <summary>削除の間だけ止める。停止・無効の SysMain は開始しない (WindowsServiceControl.SuspendAsync は停止させたサービスだけを再開する)。</summary>
+    internal static readonly string[] PrefetchServices = ["SysMain"];
+
+    internal static FileCleanupAction CreateSearchIndex(ICommandExecutor executor, ICleanupPreferences? preferences = null) => new(
+        id: SearchIndexId,
+        label: "検索インデックスを削除して再構築",
         description:
-            "アプリ起動を速くするための先読みデータ (Prefetch) と、エクスプローラーの検索インデックスを削除し、Windows に作り直させます。" +
+            "エクスプローラーの検索インデックスを削除し、Windows に作り直させます。" +
             "検索結果が出てこない・古いファイルが引っかかる、といったインデックス破損の修復に使います。" +
-            "再構築が終わるまでの数十分〜数時間はアプリの起動と検索が遅くなり、その間バックグラウンドの CPU 使用率が上がります。",
-        targetProvider: () => OsIndexTargets,
+            "再構築が終わるまでの数十分〜数時間は検索が使いにくくなり、その間バックグラウンドの CPU 使用率が上がります。",
+        targetProvider: () => SearchIndexTargets,
         executor: executor,
-        servicesToStop: OsIndexServices,
+        servicesToStop: SearchIndexServices,
         preferences: preferences,
-        checkListKeySelector: GetOsIndexGroupName);
+        checkListKeySelector: static _ => "Windows Search");
+
+    internal static FileCleanupAction CreatePrefetch(ICommandExecutor executor, ICleanupPreferences? preferences = null) => new(
+        id: "prefetch-reset",
+        label: "Prefetch データを削除して作り直す",
+        description:
+            "アプリ起動を速くするための先読みデータ (Prefetch) を削除し、Windows に作り直させます。" +
+            "SysMain サービスが実行中なら削除の間だけ停止して元に戻します。停止・無効にしている場合は開始しません " +
+            "(その間は先読みデータは作り直されません)。作り直されるまではアプリの起動が遅くなります。",
+        targetProvider: () => PrefetchTargets,
+        executor: executor,
+        servicesToStop: PrefetchServices,
+        preferences: preferences,
+        checkListKeySelector: static _ => "Prefetch",
+        category: CommandCategory.Performance,
+        preferenceId: SearchIndexId);
 }

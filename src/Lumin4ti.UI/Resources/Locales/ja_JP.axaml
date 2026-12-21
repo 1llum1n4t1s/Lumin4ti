@@ -77,6 +77,12 @@
   <x:String x:Key="Text.Toggle.CustomPlaceholder" xml:space="preserve">カスタム</x:String>
   <x:String x:Key="Text.Toggle.RecallStateMissing" xml:space="preserve">DISM の出力に Recall の状態が見つかりません。詳細はログを確認してください。</x:String>
   <x:String x:Key="Text.Toggle.RecallStateUnsupported" xml:space="preserve">DISM が返した Recall の状態を判定できません。詳細はログを確認してください。</x:String>
+  <x:String x:Key="Text.Note.ParentOff" xml:space="preserve">「{0}」が OFF のため操作できません</x:String>
+  <x:String x:Key="Text.Note.ParentUnknown" xml:space="preserve">「{0}」の状態を確認できないため操作できません</x:String>
+  <x:String x:Key="Text.Confirm.ActionDelete" xml:space="preserve">{0} 件が見つかりました。削除すると元に戻せません。</x:String>
+  <x:String x:Key="Text.Status.ConfirmPending" xml:space="preserve">{0}: 削除する前に確認してください</x:String>
+  <x:String x:Key="Text.Toggle.SysMainDisabled" xml:space="preserve">SysMain サービスが無効のため、この項目は読み取れません。</x:String>
+  <x:String x:Key="Text.Toggle.SysMainQueryFailed" xml:space="preserve">SysMain サービスの状態を取得できません。詳細はログを確認してください。</x:String>
   <x:String x:Key="Text.Button.BatchOn" xml:space="preserve">一括ON</x:String>
   <x:String x:Key="Text.Button.BatchOff" xml:space="preserve">一括OFF</x:String>
   <x:String x:Key="Text.Action.uwp-background-off.Label" xml:space="preserve">UWPバックグラウンド実行</x:String>

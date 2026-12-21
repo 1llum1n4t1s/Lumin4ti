@@ -11,8 +11,14 @@ namespace Lumin4ti.Core.Services.Windows.Actions;
 /// Get-MMAgent の成功結果を取得・キャッシュする共有プロバイダ。
 /// 並行取得を 1 プロセスへ集約し、失敗時や一括再読込時に完了済みのキャッシュを更新する。
 /// </summary>
-public sealed class MmAgentStateProvider(ICommandExecutor executor)
+public sealed class MmAgentStateProvider(ICommandExecutor executor, Func<bool>? isSysMainDisabled = null)
 {
+    /// <summary>
+    /// MMAgent の実装は SysMain サービス (sysmain.dll) にあるため、サービスが無効の PC では切り替えも効果もない。
+    /// 照会手段が無い (テスト用の構築) ときは false。
+    /// </summary>
+    internal bool IsSysMainDisabled => isSysMainDisabled?.Invoke() == true;
+
     private readonly Lock _cacheSync = new();
     private Task<StateSnapshot>? _cacheTask;
     private readonly ConcurrentDictionary<string, StateOverride> _overrides =
@@ -242,7 +248,8 @@ public sealed class MmAgentFeatureToggle(
     string propertyName,
     string id,
     string label,
-    string description) : IMaintenanceToggle
+    string description,
+    string? parentId = null) : IMaintenanceToggle
 {
     private readonly SemaphoreSlim _setGate = new(1, 1);
 
@@ -269,7 +276,26 @@ public sealed class MmAgentFeatureToggle(
 
     public string? StateFailureReason { get; private set; }
 
+    public string? ParentId => parentId;
+
+    public string? NotApplicableReason { get; private set; }
+
+    public MaintenanceStateDiagnostic? StateDiagnostic { get; private set; }
+
     public async Task<bool?> GetStateAsync(CancellationToken ct = default)
+    {
+        NotApplicableReason = stateProvider.IsSysMainDisabled ? "SysMain サービスが無効のため効きません" : null;
+        StateDiagnostic = null;
+        var state = await ReadStateAsync(ct);
+        if (state is null && NotApplicableReason is not null)
+        {
+            StateDiagnostic = new("Toggle.SysMainDisabled", "SysMain サービスが無効のため、この項目は読み取れません。");
+        }
+
+        return state;
+    }
+
+    private async Task<bool?> ReadStateAsync(CancellationToken ct)
     {
         StateFailureReason = null;
         if (stateProvider.IsUnsupported(propertyName))
@@ -423,22 +449,26 @@ public sealed class MmAgentFeatureToggle(
     /// <summary>
     /// MMAgent の全機能項目を生成する (カタログの並び順)。状態取得は共有プロバイダ 1 回に集約。
     /// オペレーションレコーダーだけは ON/OFF に収まらないため選択式 (IMaintenanceChoice) にしている。
+    /// いずれも SysMain サービスの機能なので、SysMain のトグル (<see cref="SysMainServiceToggle"/>) の子項目にする。
     /// </summary>
-    public static IReadOnlyList<IMaintenanceItem> CreateAll(ICommandExecutor executor)
+    public static IReadOnlyList<IMaintenanceItem> CreateAll(ICommandExecutor executor, Func<bool>? isSysMainDisabled = null)
     {
-        var provider = new MmAgentStateProvider(executor);
+        var provider = new MmAgentStateProvider(executor, isSysMainDisabled);
+        const string sysMain = SysMainServiceToggle.ItemId;
         return
         [
             new MmAgentFeatureToggle(executor, provider, "MemoryCompression",
                 "mmagent-memory-compression",
                 "メモリ圧縮 (Memory Compression)",
                 "メモリ不足時、ディスクへスワップアウトする前にページを RAM 内で圧縮して実効容量を増やす機能です。" +
-                "わずかな CPU 負荷と引き換えにスワップ由来の遅さと SSD への書き込みを減らせます。推奨は ON (Windows 既定も ON) です。"),
+                "わずかな CPU 負荷と引き換えにスワップ由来の遅さと SSD への書き込みを減らせます。推奨は ON (Windows 既定も ON) です。",
+                sysMain),
             new MmAgentFeatureToggle(executor, provider, "PageCombining",
                 "mmagent-page-combining",
                 "ページ結合 (Page Combining)",
                 "内容が完全に同一のメモリページを 1 つに共有して重複を取り除く機能です。同種のアプリを多数起動する使い方でメモリ節約効果があります。" +
-                "推奨は ON です (エディションによっては既定 OFF)。"),
+                "推奨は ON です (エディションによっては既定 OFF)。",
+                sysMain),
             // プリフェッチ (親) を先に置く。オペレーションレコーダーは親が OFF だと連動して無効になるため、
             // 「親を ON にしてください」という案内が画面上でも自然に上を指すようにする。
             new MmAgentFeatureToggle(executor, provider, "ApplicationLaunchPrefetching",
@@ -447,12 +477,14 @@ public sealed class MmAgentFeatureToggle(
                 "よく使うアプリの読み込むファイルを学習し、起動時に先読みして起動を高速化する機能 (Prefetch) です。" +
                 "HDD では起動待ちの短縮に有効ですが、SSD ではディスクが速いため効果が小さく、OFF にしても体感差はほとんどありません。" +
                 "SSD なら OFF を推奨し (おまかせ高速化も OFF にします)、HDD なら有効のままにしてください。OFF にすると下のオペレーションレコーダーも連動して無効になります。" +
-                "Windows のバージョンによっては PowerShell から切り替えられません。"),
+                "Windows のバージョンによっては PowerShell から切り替えられません。",
+                sysMain),
             new MmAgentFeatureToggle(executor, provider, "ApplicationPreLaunch",
                 "mmagent-prelaunch",
                 "UWP アプリの事前起動",
                 "近いうちに使われそうなストアアプリ (UWP) を予測して、実際に開く前からバックグラウンドで起動しておく機能です。" +
-                "体感は速くなりますがメモリを先取りで消費するため、メモリ節約を優先するなら OFF を推奨します。"),
+                "体感は速くなりますがメモリを先取りで消費するため、メモリ節約を優先するなら OFF を推奨します。",
+                sysMain),
             // 上のプリフェッチ系に連動する子設定なので、親の直後に置く。
             // 無効化を拒否する Windows でも記録ファイル数は変えられるため、選択式で両方を扱う。
             new MmAgentOperationApiChoice(executor, provider),

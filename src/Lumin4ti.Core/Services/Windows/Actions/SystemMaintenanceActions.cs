@@ -316,18 +316,18 @@ public sealed class StoreCacheResetAction(ICommandExecutor executor) : IMaintena
 }
 
 /// <summary>
-/// SSD の TRIM と空き領域の統合を全ボリュームに実行する (defrag /C /L /X)。
+/// SSD の TRIM を全ボリュームに実行する (defrag /C /L)。空き領域の統合 (/X) は書き込みが増えるため行わない。
 /// ボリューム最適化は defrag.exe が正規の手段。出力の要約は C# 側で行う。
 /// </summary>
 public sealed class TrimOptimizeAction(ICommandExecutor executor) : IMaintenanceAction
 {
     public string Id => "ssd-trim";
 
-    public string Label => "SSD TRIM と空き領域の統合";
+    public string Label => "SSD TRIM";
 
     public string Description =>
-        "全ボリュームに対して SSD への TRIM 通知 (/L) と空き領域の統合 (/X) を実行し、SSD の書き込み性能維持と空き領域の断片化解消を行います。" +
-        "ドライブ構成によっては完了まで数分〜数十分かかります。実行中も PC は使用できます。";
+        "全ボリュームに対して SSD への TRIM 通知 (/L) を実行し、SSD の書き込み性能を維持します。空き領域の移動はしないため、余分な書き込みは増えません。" +
+        "ドライブ構成によっては完了まで数分かかります。実行中も PC は使用できます。";
 
     public CommandCategory Category => CommandCategory.Cleanup;
 
@@ -339,7 +339,7 @@ public sealed class TrimOptimizeAction(ICommandExecutor executor) : IMaintenance
 
     public async Task<MaintenanceActionResult> ExecuteAsync(IProgress<string>? progress, CancellationToken ct = default)
     {
-        var result = await executor.RunAsync("defrag.exe", "/C /L /X", ct, progress);
+        var result = await executor.RunAsync("defrag.exe", "/C /L", ct, progress);
 
         // defrag はレポートを大量に吐くため、サイズ・TRIM 関連の行だけ抽出する
         var summary = result.StandardOutput.Split('\n')
@@ -360,7 +360,7 @@ public sealed class TrimOptimizeAction(ICommandExecutor executor) : IMaintenance
             LoggerBootstrap.Log.Info($"{Id}: 完了");
             return MaintenanceActionResult.Ok(summary.Count > 0
                 ? string.Join(Environment.NewLine, summary)
-                : "  - TRIM と空き領域の統合を実行しました");
+                : "  - TRIM を実行しました");
         }
 
         var diagnostic = CommandFailureDiagnostic.Format(result);

@@ -348,6 +348,27 @@ public sealed class MmAgentStateProviderTests
         Assert.AreEqual(true, await toggle.GetStateAsync());
     }
 
+    [TestMethod]
+    public async Task SysMainが無効の間だけ対象外にして理由を示す()
+    {
+        var disabled = true;
+        var executor = new SequenceExecutor(
+            Result(false, error: "provider unavailable"),
+            Result(true, "{\"MemoryCompression\":true}"));
+        var provider = new MmAgentStateProvider(executor, () => disabled);
+        var toggle = CreateToggle(executor, provider);
+
+        Assert.IsNull(await toggle.GetStateAsync());
+        Assert.IsNotNull(toggle.NotApplicableReason);
+        Assert.AreEqual("Toggle.SysMainDisabled", toggle.StateDiagnostic?.Key);
+
+        disabled = false;
+        provider.ResetSnapshot();
+        Assert.AreEqual(true, await toggle.GetStateAsync());
+        Assert.IsNull(toggle.NotApplicableReason);
+        Assert.IsNull(toggle.StateDiagnostic);
+    }
+
     private static MmAgentFeatureToggle CreateToggle(
         ICommandExecutor executor,
         MmAgentStateProvider provider) =>

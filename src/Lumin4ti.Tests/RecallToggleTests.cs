@@ -83,6 +83,18 @@ public sealed class RecallToggleTests
     }
 
     [TestMethod]
+    [DataRow(unchecked((int)0x800F080C), true)]
+    [DataRow(87, false)]
+    [DataRow(740, false)]
+    public async Task 機能が無いと分かる終了コードだけを対象外にする(int exitCode, bool notApplicable)
+    {
+        var toggle = new RecallToggle(new StubExecutor(new(false, "dism.exe", exitCode, string.Empty, "error")));
+
+        Assert.IsNull(await toggle.GetStateAsync());
+        Assert.AreEqual(notApplicable, toggle.NotApplicableReason is not null);
+    }
+
+    [TestMethod]
     [DataRow("Feature Name : Recall", "Toggle.RecallStateMissing")]
     [DataRow("State : Staged", "Toggle.RecallStateUnsupported")]
     public async Task 判定不能の出力を診断し状態回復時に診断を消す(string output, string expectedKey)

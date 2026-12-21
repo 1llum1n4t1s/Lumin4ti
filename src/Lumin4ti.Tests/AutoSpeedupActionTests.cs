@@ -50,6 +50,41 @@ public sealed class AutoSpeedupActionTests
         }
     }
 
+    private sealed class FakeBatch(Func<MaintenanceActionResult>? run = null) : IMaintenanceBatchSetting
+    {
+        public List<bool> Applied { get; } = [];
+        public string Id => "batch";
+        public string Label => "batch";
+        public string Description => "batch";
+        public CommandCategory Category => CommandCategory.Performance;
+        public bool RequiresReboot => false;
+
+        public Task<MaintenanceActionResult> ApplyAsync(bool enabled, CancellationToken ct = default)
+        {
+            Applied.Add(enabled);
+            return Task.FromResult(run?.Invoke() ?? MaintenanceActionResult.Ok());
+        }
+    }
+
+    /// <summary>この PC では意味を持たないと状態照会で分かるトグル。</summary>
+    private sealed class NotApplicableToggle : IMaintenanceToggle
+    {
+        public int SetCalls { get; private set; }
+        public string Id => "na";
+        public string Label => "na";
+        public string Description => "na";
+        public CommandCategory Category => CommandCategory.Performance;
+        public bool RequiresReboot => false;
+        public string? NotApplicableReason => "前提が無いため";
+        public Task<bool?> GetStateAsync(CancellationToken ct = default) => Task.FromResult<bool?>(null);
+
+        public Task<MaintenanceActionResult> SetStateAsync(bool on, CancellationToken ct = default)
+        {
+            SetCalls++;
+            return Task.FromResult(MaintenanceActionResult.Ok());
+        }
+    }
+
     private sealed class SyncProgress(List<string> lines) : IProgress<string>
     {
         public void Report(string value) => lines.Add(value);
@@ -249,6 +284,46 @@ public sealed class AutoSpeedupActionTests
 
         Assert.AreEqual(MaintenanceActionStatus.Canceled, result.Status);
         Assert.AreEqual(0, second.SetCalls);
+    }
+
+    [TestMethod]
+    public async Task 一括設定は指定した方向で毎回適用する()
+    {
+        var batch = new FakeBatch();
+        var bundle = new AutoSpeedupAction([new AutoSpeedupStep(batch, TargetState: false)]);
+
+        var first = await bundle.ExecuteAsync();
+        var second = await bundle.ExecuteAsync();
+
+        Assert.AreEqual(MaintenanceActionStatus.Success, first.Status);
+        Assert.AreEqual(MaintenanceActionStatus.Success, second.Status);
+        CollectionAssert.AreEqual(new[] { false, false }, batch.Applied);
+    }
+
+    [TestMethod]
+    public async Task 一括設定の部分成功は部分成功にする()
+    {
+        var batch = new FakeBatch(() => MaintenanceActionResult.Partial("  - 一部のアプリを変更できませんでした"));
+
+        var result = await new AutoSpeedupAction([new AutoSpeedupStep(batch, TargetState: false)]).ExecuteAsync();
+
+        Assert.AreEqual(MaintenanceActionStatus.Partial, result.Status);
+    }
+
+    [TestMethod]
+    public async Task 対象外の項目はスキップして失敗に数えない()
+    {
+        var notApplicable = new NotApplicableToggle();
+        var todo = new FakeToggle("todo", false);
+
+        var result = await new AutoSpeedupAction([notApplicable, todo]).ExecuteAsync();
+
+        Assert.AreEqual(MaintenanceActionStatus.Success, result.Status);
+        Assert.AreEqual(0, notApplicable.SetCalls);
+        Assert.AreEqual(1, todo.SetCalls);
+        StringAssert.Contains(result.Detail, "前提が無いため");
+        StringAssert.Contains(result.Detail, "対象外 1 件");
+        StringAssert.Contains(result.Detail, "判定不能 0 件");
     }
 
     [TestMethod]

@@ -12,6 +12,9 @@ internal static class DismExitCode
     /// <summary>DISM が要再起動を示す終了コード。</summary>
     public const int RebootRequired = 3010;
 
+    /// <summary>指定した Windows の機能がこの版・構成に存在しないときの終了コード (0x800F080C CBS_E_UNKNOWN_UPDATE)。</summary>
+    public const int FeatureUnknown = unchecked((int)0x800F080C);
+
     /// <summary>成功、または「成功・要再起動 (3010)」なら true。</summary>
     public static bool IsSuccessOrRebootRequired(CommandExecutionResult result) =>
         result.Success || result.ExitCode == RebootRequired;

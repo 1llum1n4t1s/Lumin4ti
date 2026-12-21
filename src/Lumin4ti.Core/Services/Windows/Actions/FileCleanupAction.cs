@@ -6,7 +6,7 @@ using Lumin4ti.Core.Models;
 namespace Lumin4ti.Core.Services.Windows.Actions;
 
 /// <summary>
-/// 固定のキャッシュ・インデックスをグループ単位でまとめて削除し作り直させる実行型項目 (旧画面に残す再構築カード用)。
+/// 固定のキャッシュ・インデックスをグループ単位でまとめて削除し作り直させる実行型項目 (修復・パフォーマンスの再構築カード用)。
 /// 対象一覧 (<see cref="FileCleanupGroups"/>) を差し替えるだけでボタンが増やせるよう、
 /// 削除ロジックは <see cref="FileCleanupEngine"/> に集約している。
 /// </summary>
@@ -19,6 +19,7 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
     private readonly bool _scheduleBlockedForReboot;
     private readonly IRebootCacheCleanupScheduler? _rebootScheduler;
     private readonly ICleanupPreferences? _preferences;
+    private readonly string _preferenceId;
     private readonly Func<CleanupTarget, string> _checkListKeySelector;
     private readonly Func<ICommandExecutor, IReadOnlyList<string>, IProgress<string>?, CancellationToken, Task<ServiceSuspension>> _suspendServices;
 
@@ -35,6 +36,10 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
     /// <param name="checkListKeySelector">
     /// チェックリストの粒度。既定は対象 1 件 = 1 チェックだが、上位のまとまりを返して件数を畳める。
     /// </param>
+    /// <param name="category">項目を置くカテゴリ。</param>
+    /// <param name="preferenceId">
+    /// 対象の除外設定を保存する項目 Id (省略時は <paramref name="id"/>)。項目を分けても以前の除外を引き継ぐために使う。
+    /// </param>
     public FileCleanupAction(
         string id,
         string label,
@@ -48,7 +53,9 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
         ICleanupPreferences? preferences = null,
         Func<CleanupTarget, string>? checkListKeySelector = null,
         Func<ICommandExecutor, IReadOnlyList<string>, IProgress<string>?, CancellationToken, Task<ServiceSuspension>>? suspendServices = null,
-        IRebootCacheCleanupScheduler? rebootScheduler = null)
+        IRebootCacheCleanupScheduler? rebootScheduler = null,
+        CommandCategory category = CommandCategory.Repair,
+        string? preferenceId = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
         ArgumentException.ThrowIfNullOrWhiteSpace(label);
@@ -62,6 +69,8 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
         }
 
         Id = id;
+        Category = category;
+        _preferenceId = preferenceId ?? id;
         Label = label;
         Description = description;
         _targetProvider = targetProvider;
@@ -131,8 +140,8 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
 
     private bool IsTargetSelected(CleanupTarget target) =>
         _preferences is null ||
-        (_preferences.IsTargetEnabled(Id, _checkListKeySelector(target)) &&
-         _preferences.IsTargetEnabled(Id, DescribeTarget(target)));
+        (_preferences.IsTargetEnabled(_preferenceId, _checkListKeySelector(target)) &&
+         _preferences.IsTargetEnabled(_preferenceId, DescribeTarget(target)));
 
     public string CheckListCaption => "削除する対象を選ぶ";
 
@@ -157,7 +166,7 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
             return;
         }
 
-        _preferences.SetTargetEnabled(Id, value, selected);
+        _preferences.SetTargetEnabled(_preferenceId, value, selected);
 
         // 以前は対象パス単位で保存していた項目も、現在はブラウザ／アプリ／用途単位に畳める。
         // グループを明示的に操作した時点で、その配下に残る旧形式の除外値を消し、
@@ -168,7 +177,7 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
             var legacyKey = DescribeTarget(target);
             if (!string.Equals(legacyKey, value, StringComparison.OrdinalIgnoreCase))
             {
-                _preferences.SetTargetEnabled(Id, legacyKey, enabled: true);
+                _preferences.SetTargetEnabled(_preferenceId, legacyKey, enabled: true);
             }
         }
 
@@ -181,7 +190,7 @@ public class FileCleanupAction : IMaintenanceAction, IMaintenanceCheckList
 
     public string Description { get; }
 
-    public CommandCategory Category => CommandCategory.Cleanup;
+    public CommandCategory Category { get; }
 
     public bool RequiresReboot { get; }
 

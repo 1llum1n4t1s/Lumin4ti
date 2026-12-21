@@ -23,6 +23,7 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
     private readonly Func<CommandItemViewModel, bool, Task> _setToggle;
     private readonly Func<CommandItemViewModel, string, Task>? _setChoice;
     private readonly Func<CommandItemViewModel, bool, Task>? _applyBatch;
+    private readonly Func<CommandItemViewModel, Task>? _confirm;
     private bool _suppressToggleWrite;
     private int _pendingSelectionSaves;
 
@@ -170,10 +171,37 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
     }
 
     /// <summary>
-    /// 親項目が子の操作を許しているか。親なし、または親の状態が既知かつ ON のときだけ true。
+    /// 親項目が子の操作を許しているか。親なし、または親から上がすべて状態既知かつ ON のときだけ true。
     /// トグル・選択・一括設定の可否で同じ条件を使うため 1 か所にまとめる。
     /// </summary>
-    private bool ParentAllowsOperation => Parent is null || (Parent.IsStateKnown && Parent.IsChecked);
+    private bool ParentAllowsOperation => Parent is null || (Parent.ParentAllowsOperation && Parent.IsStateKnown && Parent.IsChecked);
+
+    /// <summary>操作を止めている前提設定のうち、最も上のもの (無ければ null)。</summary>
+    private CommandItemViewModel? BlockingAncestor
+    {
+        get
+        {
+            CommandItemViewModel? blocking = null;
+            for (var ancestor = Parent; ancestor is not null; ancestor = ancestor.Parent)
+            {
+                // 状態の読込前は理由を出さない (読めなかったと分かってから出す)。
+                if ((ancestor.IsStateKnown && !ancestor.IsChecked) || (!ancestor.IsStateKnown && ancestor._isGenericStateError))
+                {
+                    blocking = ancestor;
+                }
+            }
+
+            return blocking;
+        }
+    }
+
+    /// <summary>前提設定のために操作できない理由 (操作を止めていなければ空)。</summary>
+    public string ParentHintText => BlockingAncestor switch
+    {
+        null => string.Empty,
+        { IsStateKnown: true } off => App.Text("Note.ParentOff", "「{0}」が OFF のため操作できません", off.Label),
+        var unknown => App.Text("Note.ParentUnknown", "「{0}」の状態を確認できないため操作できません", unknown.Label),
+    };
 
     /// <summary>ドロップダウンを操作できるか (状態既知・非実行中・親が有効)。</summary>
     public bool CanChoose => IsStateKnown && !IsRunning && ParentAllowsOperation;
@@ -207,7 +235,22 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
     [NotifyPropertyChangedFor(nameof(CanToggle))]
     [NotifyPropertyChangedFor(nameof(CanChoose))]
     [NotifyPropertyChangedFor(nameof(CanExpandCheckList))]
+    [NotifyPropertyChangedFor(nameof(IsAwaitingConfirmation))]
     private bool isRunning;
+
+    /// <summary>走査で見つかり、削除の確認を待っている件数。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAwaitingConfirmation))]
+    [NotifyPropertyChangedFor(nameof(ConfirmText))]
+    private long pendingDeletionCount;
+
+    public bool IsAwaitingConfirmation => PendingDeletionCount > 0 && !IsRunning;
+
+    public string ConfirmText => App.Text("Confirm.ActionDelete", "{0} 件が見つかりました。削除すると元に戻せません。", PendingDeletionCount);
+
+    public IAsyncRelayCommand ConfirmCommand { get; }
+
+    public IRelayCommand DismissConfirmCommand { get; }
 
     /// <summary>トグルの現在状態 (ON = 最適化適用中)。</summary>
     [ObservableProperty]
@@ -231,9 +274,10 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
                 return;
             }
 
-            if (IsCustomState && value == false && !IsChecked)
+            // カスタム状態で内部値と同じ側を選んだときは値が変わらないため、直接適用する。
+            if (IsCustomState && value == IsChecked)
             {
-                _ = _setToggle(this, false);
+                _ = _setToggle(this, value.Value);
                 return;
             }
 
@@ -299,7 +343,10 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
     /// <summary>状態読込の診断。操作結果と分け、再取得成功時にだけ消す。</summary>
     public string StateErrorText
     {
-        get => _isGenericStateError && _stateDiagnostic is { } diagnostic
+        // 前提設定が操作を止めている間は、その理由 (ParentHintText) だけを出す。
+        get => _isGenericStateError && BlockingAncestor is not null
+            ? string.Empty
+            : _isGenericStateError && _stateDiagnostic is { } diagnostic
             ? App.Text(diagnostic.Key, diagnostic.Fallback)
             : _isGenericStateError
             ? App.Text(
@@ -351,13 +398,15 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
         Func<CommandItemViewModel, Task> run,
         Func<CommandItemViewModel, bool, Task> setToggle,
         Func<CommandItemViewModel, string, Task>? setChoice = null,
-        Func<CommandItemViewModel, bool, Task>? applyBatch = null)
+        Func<CommandItemViewModel, bool, Task>? applyBatch = null,
+        Func<CommandItemViewModel, Task>? confirm = null)
     {
         Item = item;
         _run = run;
         _setToggle = setToggle;
         _setChoice = setChoice;
         _applyBatch = applyBatch;
+        _confirm = confirm;
         ChoiceOptions = item is IMaintenanceChoice choice
             ? [.. choice.Options.Select(o => new ChoiceOptionViewModel(o))]
             : [];
@@ -367,6 +416,8 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
         ApplyBatchOnCommand = new AsyncRelayCommand(() => ApplyBatchAsync(true), CanApplyBatch);
         ApplyBatchOffCommand = new AsyncRelayCommand(() => ApplyBatchAsync(false), CanApplyBatch);
         CancelCommand = new RelayCommand(Cancel, () => CanCancel);
+        ConfirmCommand = new AsyncRelayCommand(() => _confirm?.Invoke(this) ?? Task.CompletedTask, () => !IsRunning);
+        DismissConfirmCommand = new RelayCommand(DismissConfirm);
 
         // 言語切替時にローカライズ済みプロパティを再評価する
         App.LocaleChanged += OnLocaleChanged;
@@ -406,6 +457,8 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
         OnPropertyChanged(nameof(DefaultStateText));
         OnPropertyChanged(nameof(CheckListCaption));
         OnPropertyChanged(nameof(CheckListSaveErrorText));
+        OnPropertyChanged(nameof(ConfirmText));
+        OnPropertyChanged(nameof(ParentHintText));
         if (_isGenericStateError)
         {
             OnPropertyChanged(nameof(StateErrorText));
@@ -543,6 +596,11 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
             OnPropertyChanged(nameof(CanShowToggle));
             OnPropertyChanged(nameof(ToggleState));
             OnPropertyChanged(nameof(SelectedCustomToggleOption));
+            // 読み取り失敗は状態の値を変えないことがあるため、子の操作可否と理由をここでも更新する。
+            foreach (var child in Children)
+            {
+                child.NotifyParentStateChanged();
+            }
         }
     }
 
@@ -574,8 +632,26 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
     {
         OnPropertyChanged(nameof(CanChoose));
         OnPropertyChanged(nameof(CanToggle));
+        OnPropertyChanged(nameof(ParentHintText));
+        OnPropertyChanged(nameof(StateErrorText));
         ApplyBatchOnCommand.NotifyCanExecuteChanged();
         ApplyBatchOffCommand.NotifyCanExecuteChanged();
+        foreach (var child in Children)
+        {
+            child.NotifyParentStateChanged();
+        }
+    }
+
+    private void DismissConfirm()
+    {
+        if (IsRunning)
+        {
+            return;
+        }
+
+        (Item as IMaintenanceConfirmedAction)?.DiscardScan();
+        PendingDeletionCount = 0;
+        ResultText = string.Empty;
     }
 
     partial void OnSelectedChoiceChanged(ChoiceOptionViewModel? value)
@@ -591,6 +667,7 @@ public partial class CommandItemViewModel : ObservableObject, IProcessingOperati
     partial void OnIsRunningChanged(bool value)
     {
         RunCommand.NotifyCanExecuteChanged();
+        ConfirmCommand.NotifyCanExecuteChanged();
         ApplyBatchOnCommand.NotifyCanExecuteChanged();
         ApplyBatchOffCommand.NotifyCanExecuteChanged();
     }

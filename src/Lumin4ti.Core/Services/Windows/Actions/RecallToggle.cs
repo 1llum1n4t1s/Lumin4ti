@@ -24,14 +24,21 @@ public sealed class RecallToggle(ICommandExecutor executor) : IMaintenanceToggle
 
     public MaintenanceStateDiagnostic? StateDiagnostic { get; private set; }
     public string? StateFailureReason { get; private set; }
+    public string? NotApplicableReason { get; private set; }
 
     public async Task<bool?> GetStateAsync(CancellationToken ct = default)
     {
         StateDiagnostic = null;
         StateFailureReason = null;
+        NotApplicableReason = null;
         var result = await executor.RunAsync("dism.exe", "/online /get-featureinfo /featurename:Recall /english", ct);
         if (!DismExitCode.IsSuccessOrRebootRequired(result))
         {
+            if (result.ExitCode == DismExitCode.FeatureUnknown)
+            {
+                NotApplicableReason = "この PC には Recall の機能がありません";
+            }
+
             StateDiagnostic = new("Toggle.RecallQueryFailed",
                 "DISM で Recall の状態を取得できません。非対応環境や管理者権限の不足などが考えられます。詳細はログを確認してください。");
             StateFailureReason = $"DISM の Recall 照会に失敗: {CommandFailureDiagnostic.Format(result)}";

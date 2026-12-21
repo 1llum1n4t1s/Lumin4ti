@@ -44,7 +44,7 @@ public sealed class CleanupRuleValidatorTests
 
         Assert.AreEqual(0, result.FileErrors.Count, string.Join(";", result.FileErrors.Select(e => e.Message)));
         Assert.AreEqual(0, result.Violations.Count, string.Join(";", result.Violations.Select(v => v.Message)));
-        CollectionAssert.IsSubsetOf(new[] { "windows.crash-dumps", "windows.dns-cache" }, result.Rules.Select(r => r.Id).ToList());
+        CollectionAssert.IsSubsetOf(new[] { "windows.crash-dumps", "windows.thumbnail-cache" }, result.Rules.Select(r => r.Id).ToList());
     }
 
     [TestMethod]

@@ -30,7 +30,8 @@ public sealed class MaintenanceActionCatalog
         IRebootCacheCleanupScheduler? rebootScheduler = null)
     {
         // 「おまかせ高速化設定」が束ねるトグルは、下の一覧に載せる同じインスタンスを使う。
-        var mmAgentItems = MmAgentFeatureToggle.CreateAll(executor);
+        var mmAgentItems = MmAgentFeatureToggle.CreateAll(executor,
+            static () => WindowsServiceControl.TryQueryStartType(SysMainServiceToggle.ServiceName) == WindowsServiceStartType.Disabled);
         var edgeBackgroundOff = new RegistryToggle(
             id: "edge-background-off",
             label: "Edge のバックグラウンド常駐を無効化 (メモリ節約 100〜300MB)",
@@ -67,15 +68,31 @@ public sealed class MaintenanceActionCatalog
         var powerPlanReset = new PowerPlanResetAction(executor);
         var dwmReset = new DwmResetAction();
         var mmAgentToggle = (string id) => mmAgentItems.OfType<MmAgentFeatureToggle>().Single(t => t.Id == id);
-        // 目標状態: アプリ起動プリフェッチは SSD では効果が小さいため OFF、それ以外は ON。
+        var recallOff = new RecallToggle(executor);
+        var uwpBackground = new UwpBackgroundBatchSetting();
+        var shellFolderRepair = new ShellFolderRepairAction(executor);
+        var trayIconReset = new TrayIconResetAction();
+        var pagingExecutiveReset = new PagingExecutiveResetAction();
+        var nvidiaMsiFix = new NvidiaMsiFixAction();
+        var envPathSort = new EnvPathSortAction();
+        // 順序はトグル・一括設定 → 単発の操作 → 電源プランのリセット → DWM のリセット。
+        // 目標状態: アプリ起動プリフェッチは SSD では効果が小さいため OFF、UWP の事前起動とバックグラウンド実行は OFF、それ以外は ON。
         var autoSpeedup = new AutoSpeedupAction(
         [
             new AutoSpeedupStep(mmAgentToggle("mmagent-memory-compression")),
             new AutoSpeedupStep(mmAgentToggle("mmagent-launch-prefetch"), TargetState: false),
             new AutoSpeedupStep(mmAgentToggle("mmagent-page-combining")),
+            new AutoSpeedupStep(mmAgentToggle("mmagent-prelaunch"), TargetState: false),
             new AutoSpeedupStep(edgeBackgroundOff),
+            new AutoSpeedupStep(recallOff),
             new AutoSpeedupStep(powerThrottlingOff),
             new AutoSpeedupStep(startupSpeedup),
+            new AutoSpeedupStep(uwpBackground, TargetState: false),
+            new AutoSpeedupStep(shellFolderRepair),
+            new AutoSpeedupStep(trayIconReset),
+            new AutoSpeedupStep(pagingExecutiveReset),
+            new AutoSpeedupStep(nvidiaMsiFix),
+            new AutoSpeedupStep(envPathSort),
             new AutoSpeedupStep(powerPlanReset),
             new AutoSpeedupStep(dwmReset),
         ]);
@@ -90,12 +107,15 @@ public sealed class MaintenanceActionCatalog
 
             // ═══ クリーンアップ ═══
             new TrimOptimizeAction(executor),
-            // 一時ファイル・キャッシュの削除は用途ごとのグループに分けて、消したいものだけ選べるようにする
-            .. FileCleanupGroups.CreateAll(executor, preferences, rebootScheduler),
 
             // ═══ 修復 ═══
-            new ShellFolderRepairAction(executor),
-            new TrayIconResetAction(),
+            shellFolderRepair,
+            trayIconReset,
+            // アイコン・サムネイル・フォントのキャッシュと検索インデックスは容量ではなく不具合の解消が目的。
+            .. FileCleanupGroups.CreateAll(executor, preferences, rebootScheduler),
+            new DnsCacheRepairAction(executor),
+            InvalidReferenceRepairAction.Shortcuts(),
+            InvalidReferenceRepairAction.ScheduledTasks(),
             new SystemPackageRepairAction(
                 id: "repair-shell-client-cbs",
                 familyName: "MicrosoftWindows.Client.CBS_cw5n1h2txyewy",
@@ -109,13 +129,15 @@ public sealed class MaintenanceActionCatalog
 
             // ═══ パフォーマンス ═══
             autoSpeedup,
-            // MMAgent (メモリ管理) は機能ごとに個別トグル。ON = 機能有効 / OFF = 機能無効 (推奨値は各説明を参照)
+            new SysMainServiceToggle(executor),
+            // MMAgent (メモリ管理) は SysMain の子項目。機能ごとに個別トグルで ON = 機能有効 / OFF = 機能無効 (推奨値は各説明を参照)
             .. mmAgentItems,
-            new PagingExecutiveResetAction(),
+            FileCleanupGroups.CreatePrefetch(executor, preferences),
+            pagingExecutiveReset,
             new VirtualizationSecurityToggle(executor),
-            new UwpBackgroundBatchSetting(),
+            uwpBackground,
             edgeBackgroundOff,
-            new RecallToggle(executor),
+            recallOff,
             powerThrottlingOff,
             powerPlanReset,
             dwmReset,
@@ -151,7 +173,7 @@ public sealed class MaintenanceActionCatalog
                 specs: [new(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations", "DWMFRAMEINTERVAL", RegistryValueKind.DWord, 15)],
                 requiresReboot: true),
             startupSpeedup,
-            new NvidiaMsiFixAction(),
+            nvidiaMsiFix,
 
             // ═══ システム設定 ═══
             new HibernateToggle(executor),
@@ -217,7 +239,7 @@ public sealed class MaintenanceActionCatalog
 
             // ═══ 整理・ソート ═══
             new QuickAccessSortAction(unelevatedExecutor),
-            new EnvPathSortAction(),
+            envPathSort,
         ];
     }
 }
